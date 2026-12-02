@@ -5,7 +5,7 @@
 [Open the viewer](https://viewer.geobim.app) · [Demo](https://viewer.geobim.app/demo) · [Features](FEATURES.md) · [Changelog](CHANGELOG.md)
 
 ![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)
-![CesiumJS 1.147](https://img.shields.io/badge/CesiumJS-1.147-teal.svg)
+![CesiumJS 1.148](https://img.shields.io/badge/CesiumJS-1.148-teal.svg)
 ![No build step](https://img.shields.io/badge/build-none-lightgrey.svg)
 
 ![Merendree bridge in split view: reality mesh as built (left) and IFC 4.3 model as designed (right)](.github/images/viewer-split-as-built-as-designed.jpg)
@@ -140,7 +140,7 @@ installation:
 
 | Layer | Technology |
 |---|---|
-| 3D rendering | CesiumJS 1.147 (CDN), 3D Tiles 1.1, PBR neutral tone mapping, HBAO |
+| 3D rendering | CesiumJS 1.148 (CDN), 3D Tiles 1.1, PBR neutral tone mapping, HBAO |
 | Front end | Vanilla JavaScript modules (IIFE) extending one global `BimViewer` object, no framework, no bundler |
 | Back end | PHP 8 API (`api/`): model list and files, uploads, saved positions, share links, ion token |
 | Conversion | geobim-tiler (IFC → 3D Tiles with properties and georeferencing), py3dtiles (point clouds), Cesium ion (optional) |
