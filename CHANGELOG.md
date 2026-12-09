@@ -18,14 +18,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **CesiumJS 1.148.1 statt 1.147** (`index.html`, `core.js`, `index.html` `?v=`; Doku `CLAUDE.md`, `FEATURES.md`, `README.md`): Für uns relevant laut Cesium-Changelog:
+- **CesiumJS 1.147 → 1.148.1** (`index.html`, `core.js`, `index.html` `?v=`; Doku `CLAUDE.md`, `FEATURES.md`, `README.md`, `overview.html`, `landing/index.html`): Für uns relevant laut Cesium-Changelog:
   - Ein entferntes `Cesium3DTileset` bleibt nicht mehr mit seinem ganzen Kachelbaum im Speicher (betrifft Szenenwechsel, Modell entfernen, Split-Vergleich).
   - `CustomShader` kompilieren weniger Varianten bei Kacheln mit unterschiedlichen Metadaten.
   - Kacheln mit einer Metadaten-Klasse, die im Root-Schema fehlt, laden mit einer Warnung statt gar nicht.
   - Der Absturz „Expected rectangle to be typeof object“ bei Bildlayern mit begrenzter Ausdehnung ist behoben.
   - GPX-Dateien mit URLs in Beschreibungsfeldern laden jetzt.
 
-  Cesium baut jetzt für ES2022 statt ES2020. Im Build stehen keine Static Blocks und keine privaten Klassenfelder.
+  Weitere Fixes, deren Nutzen für uns offen ist: Beim Zerstören eines Viewers wird der WebGL-Kontext freigegeben, Tilesets mit `CESIUM_primitive_outline` laden schneller (der geobim-tiler schreibt die Erweiterung nicht).
+
+  Breaking Changes betreffen uns nicht: `IonAssetElementService` und die internen `@cesium/gltf`-Helfer werden im Projekt nicht verwendet. Cesium baut jetzt für ES2022 statt ES2020. Im Build stehen keine Static Blocks und keine privaten Klassenfelder. Die WebXR-Spike-Seite (`dev/`) bleibt bei 1.145.
 
   Die Sterntexturen der Skybox kamen bisher fest aus 1.134; jetzt kommen sie per `Cesium.buildModuleUrl` aus derselben Version wie `Cesium.js`, ein Update braucht nur noch die Zeilen in `index.html`.
 
