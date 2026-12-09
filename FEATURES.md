@@ -1,6 +1,6 @@
 # geoBIM.app — Feature Reference
 
-**CesiumJS 1.147** | Vanilla JavaScript | No build step
+**CesiumJS 1.148.1** | Vanilla JavaScript | No build step
 
 ---
 

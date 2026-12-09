@@ -18,6 +18,25 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **CesiumJS 1.148.1 statt 1.147** (`index.html`, `core.js`, `index.html` `?v=`; Doku `CLAUDE.md`, `FEATURES.md`, `README.md`): Für uns relevant laut Cesium-Changelog:
+  - Ein entferntes `Cesium3DTileset` bleibt nicht mehr mit seinem ganzen Kachelbaum im Speicher (betrifft Szenenwechsel, Modell entfernen, Split-Vergleich).
+  - `CustomShader` kompilieren weniger Varianten bei Kacheln mit unterschiedlichen Metadaten.
+  - Kacheln mit einer Metadaten-Klasse, die im Root-Schema fehlt, laden mit einer Warnung statt gar nicht.
+  - Der Absturz „Expected rectangle to be typeof object“ bei Bildlayern mit begrenzter Ausdehnung ist behoben.
+  - GPX-Dateien mit URLs in Beschreibungsfeldern laden jetzt.
+
+  Cesium baut jetzt für ES2022 statt ES2020. Im Build stehen keine Static Blocks und keine privaten Klassenfelder.
+
+  Die Sterntexturen der Skybox kamen bisher fest aus 1.134; jetzt kommen sie per `Cesium.buildModuleUrl` aus derselben Version wie `Cesium.js`, ein Update braucht nur noch die Zeilen in `index.html`.
+
+  Lokal geprüft mit dem Büro-IFC (bim4lca, IFC 4x3), einer Punktwolke und Splats im Gastmodus:
+  - Alles lädt ohne JavaScript-Fehler, die Skybox kommt aus 1.148.1.
+  - Der Guard in `clipping-planes-guard.js` greift weiter: Mit einem Stil, der Wände ausblendet, und dreimal Clipping ein/aus gibt es keine Fehler und keine WebGL-Warnungen.
+  - Mit nachgebildetem Original-`destroy` erscheinen in 1.148.1 weiterhin rund 200 WebGL-Warnungen „bindTexture: attempt to use a deleted object“. Der Fehler ist upstream also nicht behoben, der Guard bleibt.
+  - Das private `_zoomPromise`/`_zoomTarget`, das `_cancelPendingZoom` in `core.js` setzt, gibt es unverändert: `flyTo` mit sofortigem Entfernen löst das Promise mit `false` auf, das Rendern läuft weiter.
+  - Gleiche Kameraansicht mit 1.147 und 1.148.1 ergibt identische Bilder.
+
+  Nicht geprüft: Speicherverbrauch über viele Szenenwechsel, WMS-Layer, GPX-Import, Safari/iPad, Bildrate auf echter Hardware.
 - **Licht: Umgebungslicht aus der Atmosphäre, Sonne 1,0** (`ibl.js`, `core.js`, `lighting.js`, `index.html` `?v=`): Im dynamischen IBL-Modus ersetzten feste, dunkle Spherical Harmonics das diffuse Licht, das Cesiums `environmentMapManager` aus Himmel und Atmosphäre berechnet; mit den Faktoren 0,35 / 0,25 und der auf 0,75 gedämpften Sonne blieb fast kein Umgebungslicht, Modelle sahen so flach aus wie mit IBL aus (im Bildvergleich am Büro-IFC nahezu gleich). Jetzt kommen Reflexion und diffuses Licht aus der Environment-Map und folgen Sonnenstand und Tageszeit; Faktoren 1,0 / 1,0, Sonne 1,0 (auch beim Ein- und Ausschalten von Dynamic Lighting statt 0,85 / 0,75). Gegen Überstrahlung sorgt das PBR-Neutral-Tonemapping, mit HDR regelt der Belichtungsregler im Lighting-Panel. „IBL aus“ schaltet IBL jetzt wirklich ab (Faktor 0, nur Sonnenlicht), vorher bedeutete es Cesiums Standard und war heller als „an“. Gespeicherte IBL-Einstellungen mit genau den alten Standardwerten 0,35 / 0,25 werden nicht mehr übernommen, eigene Werte bleiben. Der statische KTX2-Modus ist unverändert. Lokal geprüft im Bildvergleich (Büro-IFC, Juni, Mittag; Balanced mit HDR und Performance ohne HDR): Fassaden heller und klarer, nichts überstrahlt; Migration der gespeicherten Werte (alte Standardwerte → 1,0, eigene Werte 0,5 / 0,6 bleiben); „IBL aus“ → Faktor 0.
 - **MSAA ab „Balanced“, Preset-Wahl wird gespeichert** (`core.js`, `ui-settings-section.js`, `index.html` `?v=`): Balanced und Quality glätten Kanten jetzt mit 4× MSAA statt FXAA (FXAA zeichnet auch Texturen und Schrift weich, MSAA nur Kanten). Kosten auf dem Entwicklungsrechner bei 3082×1678 Pixeln: keine messbaren, 60 fps mit und ohne MSAA. Performance bleibt bei FXAA. Der FXAA-Schalter in den Settings zeigt den Zustand des Presets. Ein in den Settings gewähltes Preset merkt sich der Browser (`geoBIM_settings_performance`) und startet beim nächsten Besuch damit, sonst gilt weiter Balanced bzw. Performance auf Handys und Tablets. Lokal geprüft: Quality gewählt, neu geladen → Quality, Dropdown „Quality“.
 - **World Terrain mit Normalen und Wassermaske von Anfang an** (`core.js`, `layerManager.js`, `lighting.js`, `index.html` `?v=`): World Terrain wurde ohne Vertex-Normalen geladen, obwohl die Globus-Beleuchtung an ist; das Gelände zeigte kein Relief-Shading, bis Dynamic Lighting es mit Normalen neu lud (Flackern beim Einschalten). Jetzt lädt es beim Start und beim Zurückschalten im Layer-Manager mit `requestVertexNormals` und `requestWaterMask`; Dynamic Lighting lädt nur noch neu, wenn das Gelände keine Normalen hat. Mapterhorn (Gäste) hat als Höhenraster weiterhin keine Normalen. Lokal geprüft: Dynamic Lighting lädt bei einem Gelände mit Normalen nicht neu, ohne Normalen wie bisher. Nicht geprüft: World Terrain selbst, der Gastmodus blockiert Cesium ion lokal (auf beta mit Anmeldung prüfen).
