@@ -2739,7 +2739,9 @@ const BimViewer = {
     try {
       // IBL is now handled by ibl.js via imageBasedLightingFactor
       // (.enabled and .luminanceAtZenith were removed in CesiumJS 1.123)
-      if (this.lighting?.enabled) {
+      // Point clouds stay without shadows (pointcloud.js applyPointCloudSettings)
+      const isPointCloud = typeof this.isPointCloudTileset === 'function' && this.isPointCloudTileset(tileset);
+      if (this.lighting?.enabled && !isPointCloud) {
         tileset.shadows = Cesium.ShadowMode.ENABLED;
       }
     } catch (error) {

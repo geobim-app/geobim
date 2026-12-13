@@ -298,7 +298,12 @@
   // 🔥 ENHANCED: Apply lighting to tileset with dramatic effects
   BimViewer.applyLightingToTileset = function(tileset, mode) {
     if (!tileset) return;
-    
+    // Point clouds stay without shadows (pointcloud.js applyPointCloudSettings)
+    if (typeof this.isPointCloudTileset === 'function' && this.isPointCloudTileset(tileset)) {
+      tileset.shadows = Cesium.ShadowMode.DISABLED;
+      return;
+    }
+
     try {
       // Check if tileset has imageBasedLighting
       if (!tileset.imageBasedLighting) {

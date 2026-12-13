@@ -247,12 +247,15 @@
         // mode (settings.sizeMode === 'fixed') is the actual, working way to control
         // point size directly — see applyColorMode() below.
 
-        // Attenuation — only meaningful in 'attenuated' mode. In 'fixed' mode this is
-        // set to false for internal consistency, but it wouldn't matter either way:
-        // Cesium3DTileStyle.pointSize (applied below) compiles to
+        // Attenuation stays on in both size modes. In 'fixed' mode the size still
+        // comes from Cesium3DTileStyle.pointSize (applied below): it compiles to
         // HAS_POINT_CLOUD_POINT_SIZE_STYLE, which the shader's #ifdef/#elif chain
         // checks before HAS_POINT_CLOUD_ATTENUATION — a style pointSize always wins.
-        tileset.pointCloudShading.attenuation = settings.sizeMode === 'attenuated';
+        // But Cesium3DTileset only runs Eye Dome Lighting when
+        // pointCloudShading.attenuation && pointCloudShading.eyeDomeLighting
+        // (checked in the 1.148.1 build) — with attenuation off, EDL was silently
+        // off in fixed mode and in the Detailed preset.
+        tileset.pointCloudShading.attenuation = true;
         // Always assign, even when undefined ("None" on the slider, or Reset/a preset
         // that clears it) — pointCloudShading is mutated in place here (same object
         // reused across calls, not replaced), so a guarded `if (!== undefined)` leaves
@@ -274,6 +277,11 @@
         // was silently a no-op for every real (Ion/self-hosted) point cloud tileset.
         tileset.pointCloudShading.backFaceCulling = settings.backFaceCulling;
       }
+
+      // No shadows: scanned RGB already holds the real light and shade, and points
+      // casting into the shadow map leave grainy dark patches on the cloud and the
+      // ground. lighting.js and core.js enableTilesetLighting skip point clouds too.
+      tileset.shadows = Cesium.ShadowMode.DISABLED;
 
       // Apply color mode (and, in fixed-size mode, point size — both folded into one
       // Cesium3DTileStyle inside applyColorMode, see its comments below)
@@ -803,6 +811,22 @@
         geometricErrorScale: 0.5,
         backFaceCulling: false,
         colorMode: 'rgb'
+      },
+
+      // Scan vs. Model - as-built scan next to the IFC (Split View). Small fixed
+      // points keep edges and railings sharp at 5 cm point spacing, where attenuated
+      // points of a py3dtiles tileset (geometric errors of 15 m on inner tiles) grow
+      // to the 16 px cap and blur into patches. Light EDL marks depth edges.
+      compare: {
+        edlEnabled: true,
+        edlStrength: 0.5,
+        edlRadius: 1.0,
+        pointSize: 2.0,
+        sizeMode: 'fixed',
+        maximumAttenuation: undefined,
+        geometricErrorScale: 1.0,
+        backFaceCulling: false,
+        colorMode: 'rgb'
       }
     };
     
@@ -820,7 +844,8 @@
     const presetLabels = {
       quality: 'High Quality',
       performance: 'Performance',
-      detailed: 'Detailed Inspection'
+      detailed: 'Detailed Inspection',
+      compare: 'Scan vs. Model'
     };
     
     this.updateStatus(`Preset applied: ${presetLabels[presetName]} (RGB colors preserved)`, 'success');
