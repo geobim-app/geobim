@@ -34,6 +34,11 @@
             <span>Detail</span>
           </button>
         </div>
+        <button class="modern-btn modern-btn-small pc-preset-compare" onclick="BimViewer.applyPointCloudPreset('compare')"
+                title="Small fixed points, light EDL, original colours: compare the scan with the IFC in Split View">
+          <i data-lucide="columns-2" class="pc-preset-compare-icon"></i>
+          <span>Scan vs. Model</span>
+        </button>
       </div>
 
       <div class="modern-divider">
