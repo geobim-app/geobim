@@ -11,7 +11,8 @@
 // SITE ANALYSIS v1.0
 // Terrain analysis for a site: contours, slope, aspect, cut & fill (balanced
 // or a given grade level, regions with volumes) and an elevation profile
-// along a line — each exportable (GeoJSON, CSV, PNG, SVG).
+// along a line — each exportable (GeoJSON, CSV, PNG, SVG). The sampled
+// existing terrain of the area exports as a LandXML TIN (bare-earth sources).
 //
 // Area: drawn here (polygon / rectangle; right-click or tap adds points,
 // double right-click or Enter finishes, Esc cancels, Backspace removes the
@@ -41,6 +42,7 @@
   var ASPECT_NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   var CONTOUR_STEPS = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100];
   var MAX_LEVELS = 400;
+  var LANDXML_LARGE = 100000;     // terrain export: warn above this many points
   var MAX_CONTOUR_LINES = 4000;
   var MAX_LABELS = 80;
   var PROFILE_MAX_POINTS = 5000;
@@ -1448,6 +1450,79 @@
     status('LandXML: ' + num(mesh.verts.length) + ' points, ' + num(mesh.tris.length / 3) + ' triangles, EPSG:' + proj.info.epsg, 'ok');
   }
 
+  // ---- Export: existing terrain (DGM) of the area as a LandXML TIN ----
+
+  // A surface model (Google 3D Tiles) holds buildings and trees: no DGM
+  function isSurfaceModel(g) {
+    return g.sourceKey === 'active' && /3D Tiles/.test(g.source);
+  }
+
+  // Cells of the area plus the one-cell ring sampled around it, so the TIN
+  // covers the whole polygon
+  function terrainMeshCount(g) {
+    var n = 0;
+    for (var k = 0; k < g.need.length; k++) if (g.need[k] && isFinite(g.h[k])) n++;
+    return n;
+  }
+
+  function terrainMesh(g) {
+    var nx = g.nx, ny = g.ny, index = new Int32Array(g.h.length).fill(-1), verts = [];
+    for (var k = 0; k < g.h.length; k++) {
+      if (!g.need[k] || !isFinite(g.h[k])) continue;
+      var i = k % nx, j = (k - i) / nx;
+      index[k] = verts.length;
+      verts.push({ x: cellX(g, i), y: cellY(g, j), h: g.h[k] });
+    }
+    var tris = [];
+    for (var jj = 0; jj < ny - 1; jj++) {
+      for (var ii = 0; ii < nx - 1; ii++) {
+        var a = index[jj * nx + ii], b = index[jj * nx + ii + 1], c = index[(jj + 1) * nx + ii], d = index[(jj + 1) * nx + ii + 1];
+        if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+        tris.push(a, c, b, b, c, d);   // counter-clockwise seen from above
+      }
+    }
+    return { verts: verts, tris: tris };
+  }
+
+  async function exportTerrainLandXml(site) {
+    var g = site.grid;
+    if (!g) return;
+    if (isSurfaceModel(g)) { status('Google 3D Tiles are a surface model, not a DGM — analyze with Mapterhorn for the LandXML terrain', 'error'); return; }
+    status('Preparing LandXML…', '');
+    var proj = await utmProjector(site), mesh = terrainMesh(g);
+    if (!mesh.tris.length) { status('No terrain triangles in this area', 'error'); return; }
+    var en = mesh.verts.map(function(v) { return proj.en(v.x, v.y); });
+    var now = new Date(), date = now.toISOString().slice(0, 10), time = now.toISOString().slice(11, 19);
+    var credit = g.sourceKey === 'mapterhorn' ? 'Terrain © Mapterhorn and its sources (https://mapterhorn.com/attribution)' : g.source;
+    var desc = 'Existing terrain, grid ' + num(g.cell, g.cell % 1 ? 1 : 0) + ' m' +
+      (g.pixelM ? ', source data ≈ ' + num(g.pixelM, g.pixelM < 10 ? 1 : 0) + ' m' : '') +
+      ', area plus one cell; heights ' + g.datum + '; ' + credit + '. Sampled terrain without breaklines, not an official survey.';
+    var out = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="' + date + '" time="' + time + '">',
+      '  <Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units>',
+      '  <CoordinateSystem epsgCode="' + proj.info.epsg + '" name="' + xmlEsc(proj.name) + '" horizontalDatum="' + xmlEsc(proj.info.datum) + '" verticalDatum="' + xmlEsc(g.datum) + '" desc="Heights: ' + xmlEsc(g.datum) + '"/>',
+      '  <Application name="geoBIM.app" manufacturer="geoBIM.app" desc="Site analysis — existing terrain"/>',
+      '  <Surfaces>',
+      '    <Surface name="' + xmlEsc(site.name + ' existing terrain') + '" desc="' + xmlEsc(desc) + '">',
+      '      <Definition surfType="TIN">', '        <Pnts>'
+    ];
+    mesh.verts.forEach(function(v, i) {
+      out.push('          <P id="' + (i + 1) + '">' + en[i][1].toFixed(3) + ' ' + en[i][0].toFixed(3) + ' ' + v.h.toFixed(3) + '</P>');
+    });
+    out.push('        </Pnts>', '        <Faces>');
+    for (var t = 0; t < mesh.tris.length; t += 3) {
+      out.push('          <F>' + (mesh.tris[t] + 1) + ' ' + (mesh.tris[t + 1] + 1) + ' ' + (mesh.tris[t + 2] + 1) + '</F>');
+    }
+    out.push('        </Faces>', '      </Definition>', '    </Surface>', '  </Surfaces>', '</LandXML>');
+    var blob = new Blob([out.join('\n')], { type: 'application/xml' });
+    download(fileBase(site) + '-terrain.xml', blob);
+    var msg = 'LandXML terrain: ' + num(mesh.verts.length) + ' points, ' + num(mesh.tris.length / 3) + ' triangles, ' +
+      num(blob.size / 1e6, 1) + ' MB, EPSG:' + proj.info.epsg;
+    if (mesh.verts.length > LANDXML_LARGE) status(msg + ' — large file; a coarser grid (Re-sample) keeps it smaller', 'warn');
+    else status(msg, 'ok');
+  }
+
   // Binary glTF: graded surface in local metres (origin = site centre on the
   // planum level; X east, Y up, Z south), vertex colours planum / cut / fill
   async function exportGlb(site) {
@@ -2353,6 +2428,15 @@
 
     html += gradingBlock(site);
 
+    var surfaceModel = isSurfaceModel(g), pts = surfaceModel ? 0 : terrainMeshCount(g);
+    html += '<button type="button" class="modern-btn modern-btn-small sa-full" data-sa="terrain-landxml" data-site="' + sid + '"' +
+      (busy || surfaceModel ? ' disabled' : '') + ' title="' +
+      (surfaceModel ? 'Google 3D Tiles are a surface model with buildings and trees — analyze with Mapterhorn to export a DGM'
+                    : 'Existing terrain of the area as a LandXML TIN (' + num(pts) + ' points), e.g. for Civil 3D') +
+      '"><i data-lucide="file-code"></i><span>Export terrain (LandXML)</span></button>';
+    if (pts > LANDXML_LARGE) html += '<div class="sa-warn"><i data-lucide="info"></i>LandXML terrain: ' + num(pts) + ' points, about ' +
+      num(pts * 130 / 1e6) + ' MB — a coarser grid keeps the file smaller</div>';   // ≈ 130 bytes per point incl. faces
+
     html += '<button type="button" class="modern-btn modern-btn-small sa-full" data-sa="site-analyze" data-site="' + sid + '"' + (busy ? ' disabled' : '') +
       ' title="Sample again with the current source and resolution"><i data-lucide="refresh-cw"></i><span>Re-sample</span></button>';
     return html + '</div>';
@@ -2417,6 +2501,9 @@
         renderSites();
         break;
       case 'grading-remove': if (site) { removeGrading(site); renderSites(); requestRender(); } break;
+      case 'terrain-landxml':
+        if (site) exportTerrainLandXml(site).catch(function(err) { status(err.message || String(err), 'error'); });
+        break;
       case 'grading-landxml':
         if (site) exportLandXml(site).catch(function(err) { status(err.message || String(err), 'error'); });
         break;
@@ -2743,6 +2830,7 @@
   };
   SA.exportLandXml = exportLandXml;
   SA.exportGlb = exportGlb;
+  SA.exportTerrainLandXml = exportTerrainLandXml;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
