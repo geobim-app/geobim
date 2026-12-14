@@ -44,7 +44,7 @@ Part of a small family: the **geoBIM.app** web viewer (this repo), [ifc.geoBIM.a
 
 **Terrain & maps**
 - Terrain: Mapterhorn (open DGM, no ion), ArcGIS World Elevation, Cesium World Terrain; heights via GCG2016 / EGM2008 geoid
-- Base maps: TopPlusOpen, basemap.de, Bavarian DOP20/DTK, Esri, Bing / Google (ion); Google Photorealistic 3D Tiles, OSM Buildings, swissBUILDINGS3D (swisstopo)
+- Base maps: TopPlusOpen, basemap.de, Bavarian DOP20/DTK, Esri, Bing / Google (ion), Terrain (DGM) with height bands, contours, UTM grid and hillshade; Google Photorealistic 3D Tiles, OSM Buildings, swissBUILDINGS3D (swisstopo)
 - 59 verified WMS/WMTS/WFS presets, ArcGIS MapServer layers
 
 **Inspect & analyse**

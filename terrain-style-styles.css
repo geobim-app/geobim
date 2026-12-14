@@ -1,0 +1,182 @@
+/* Terrain (DGM) basemap — legend panel (terrain-style.js) */
+
+.ts-panel {
+  position: fixed;
+  left: var(--space-lg);
+  bottom: 96px;
+  width: 280px;
+  max-width: calc(100vw - 2 * var(--space-lg));
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-overlay);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-size: 12px;
+  z-index: var(--z-panels);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.ts-panel.visible {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ts-head {
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.ts-head .floating-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.ts-head .floating-panel-title svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ts-collapse {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.2s ease;
+}
+
+.ts-collapse svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ts-collapse:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
+}
+
+.ts-collapsed .ts-collapse {
+  transform: rotate(180deg);
+}
+
+.ts-body {
+  padding: var(--space-md);
+}
+
+.ts-collapsed .ts-body {
+  display: none;
+}
+
+/* Same colours as tsRamp() in the shader */
+.ts-ramp {
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, #296b45 0%, #85b366 25%, #edde8f 50%, #bd8c5c 75%, #f2f0eb 100%);
+}
+
+.ts-ramp-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-xs) var(--space-sm);
+  margin: var(--space-md) 0;
+}
+
+.ts-facts dt {
+  color: var(--text-muted);
+}
+
+.ts-facts dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-xs);
+}
+
+.ts-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 32px;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--input-bg, rgba(255, 255, 255, 0.05));
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ts-toggle svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.ts-toggle:hover {
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.ts-toggle.ts-on {
+  border-color: var(--brand-teal);
+  color: var(--text-primary);
+}
+
+.ts-toggle.ts-on svg {
+  color: var(--brand-teal);
+}
+
+.ts-toggle:focus-visible,
+.ts-collapse:focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .ts-panel {
+    bottom: 150px;
+    width: 260px;
+  }
+
+  .ts-toggle,
+  .ts-collapse {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-panel,
+  .ts-collapse,
+  .ts-toggle {
+    transition: none;
+  }
+}
