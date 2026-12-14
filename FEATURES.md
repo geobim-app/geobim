@@ -50,6 +50,7 @@
 | GIS Files | GeoJSON, Shapefile, KML/KMZ, GPX and FlatGeobuf by drag & drop or file picker, read in the browser: draped on the terrain or with the file's heights; CRS from the file (or picked), converted with proj4; attributes in the InfoBox. Nothing is uploaded. | `gis-files.js` |
 | GPX Camera Flight | Play a timed GPX track: a marker runs along the track, the camera follows, looks from above or stays free; the clock (and sun) follows the track's time. | `gis-track-player.js` |
 | Open Basemaps (BKG, Bavaria) | TopPlusOpen Grey (worldwide) and basemap.de color / grey (Germany only, official AdV base map), open data dl-de/by-2-0; Bavaria (geoservices.bayern.de, CC BY 4.0, Bavaria only): Orthophoto DOP20, City Map DOK, Topographic Map DTK25, Parcel Map (ALKIS), Terrain Relief. No Cesium ion — also for guests and share links. | `open-basemaps.js` |
+| Terrain (DGM) basemap | A basemap that shows the terrain itself instead of imagery: hypsometric bands (one colour per contour interval), contours (every 5th bold), a metric grid on round UTM coordinates (EPSG shown, meridian convergence included) and hillshade. Contour interval, colour range and grid spacing follow the view; heights on NHN (GCG2016) or EGM2008. Legend panel with toggles for bands, contours, grid and hillshade. Works on every terrain; grid only in 3D. | `terrain-style.js` |
 | ArcGIS | Esri World Imagery / Streets / Topographic / Light Gray Canvas / Dark Gray Canvas base maps; ArcGIS MapServer URLs as imagery layers in the OGC list; ArcGIS World Elevation terrain (lifted to the ellipsoid via GCG2016/EGM2008); I3S scene layers as assets (demo block „Esri ArcGIS“ in Assets: Turanga Library, San Francisco 3D, own SceneServer URL) with Building Scene Layer filters (Full model / Overview, disciplines, categories, level) and element fields in the InfoBox. Optional key `GEOBIM_CONFIG.arcgis.apiKey`. | `arcgis.js` |
 | OSM Buildings | Toggle OpenStreetMap 3D building footprints. Auto-disabled when Google 3D Tiles active. | `core.js` |
 | Google 3D Tiles | Photorealistic 3D buildings (Ion Asset 2275207). 3 quality presets: Performance, Balanced, Quality. | `core.js` |
@@ -525,6 +526,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `z-offset.js` | Per-asset vertical offset system |
 | `layerManager.js` | Basemap switching, terrain provider management |
 | `arcgis.js` | Esri base maps, ArcGIS MapServer layers, World Elevation terrain, I3S scene layers |
+| `terrain-style.js` | „Terrain (DGM)“ basemap: globe material with height bands, contours, UTM grid and hillshade, legend panel |
 | `lighting.js` | Dynamic shadows, atmosphere, time-based sun positioning |
 | `ibl.js` | Image-based lighting via spherical harmonics and KTX2 cubemaps |
 | `ui.js` | Classic sidebar and bottom toolbar, section registry, asset UI |
