@@ -1,0 +1,91 @@
+/* ===========================================================================
+   geobim.app — Cesium credits, compact and bottom right
+
+   The Cesium ion terms (2.2.3 Attribution) require the Cesium ion logo on
+   the main window of a web app: it stays visible, only smaller and
+   half-transparent. Data credits keep their full text (they wrap, they are
+   never cut off), hover or keyboard focus shows them at full opacity.
+   "Data attribution" still opens Cesium's own list.
+
+   Selectors start with html so they win over panels-ui.css, which the
+   loader adds after all stylesheets. left / right / bottom need !important:
+   Cesium's Viewer.resize() writes them as inline styles on every resize.
+   =========================================================================== */
+
+html .cesium-viewer .cesium-viewer-bottom {
+  left: auto !important;
+  right: calc(29px + var(--space-sm)) !important; /* clear of the fullscreen button */
+  max-width: min(560px, calc(100% - 29px - 2 * var(--space-sm)));
+  padding: 2px var(--space-sm);
+  text-align: right;
+  line-height: 1.35;
+  background: var(--bg-overlay);
+  border-radius: var(--radius-sm);
+  opacity: 0.7;
+  transition: opacity 0.2s ease;
+}
+
+html .cesium-viewer .cesium-viewer-bottom:hover,
+html .cesium-viewer .cesium-viewer-bottom:focus-within {
+  opacity: 1;
+}
+
+html .cesium-viewer .cesium-viewer-bottom .cesium-widget-credits {
+  font-size: 9px;
+  text-shadow: none;
+}
+
+/* Cesium ion logo: 138 × 28 px image at 16 px height; the inline
+   vertical-align of the image is overridden */
+html .cesium-viewer .cesium-credit-logoContainer img {
+  height: 16px;
+  width: auto;
+  vertical-align: middle !important;
+  margin-right: var(--space-xs);
+}
+
+html .cesium-viewer .cesium-credit-expand-link {
+  margin-left: var(--space-xs);
+}
+
+html .cesium-viewer .cesium-credit-expand-link:focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Panel UI: timeline hidden, the credits sit at the bottom edge */
+html.ui-panels .cesium-viewer .cesium-viewer-bottom {
+  bottom: var(--space-xs) !important;
+}
+
+/* Classic UI: Cesium's inline bottom keeps the credits above the timeline;
+   the width stays right of the centred bottom toolbar (about 510 px) */
+html:not(.ui-panels) .cesium-viewer .cesium-viewer-bottom {
+  max-width: max(220px, min(560px, calc(50% - 300px)));
+}
+
+/* Classic UI with the "New interface" button (panels-ui-switch.css:
+   bottom 40px, about 32px high; 76px and 44px on phones): above it */
+html:has(.panels-switch-btn) .cesium-viewer .cesium-viewer-bottom {
+  bottom: calc(40px + 32px + var(--space-sm)) !important;
+}
+
+@media (max-width: 768px) {
+  html:has(.panels-switch-btn) .cesium-viewer .cesium-viewer-bottom {
+    bottom: calc(76px + 44px + var(--space-sm)) !important;
+  }
+}
+
+/* Phones (panel UI): above the tab bar, like the fullscreen button */
+@media (max-width: 720px) {
+  html.ui-panels .cesium-viewer .cesium-viewer-bottom {
+    bottom: calc(var(--panels-tabbar-h) + var(--space-xs)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .cesium-viewer .cesium-viewer-bottom {
+    transition: none;
+  }
+}
