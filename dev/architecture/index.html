@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>geoBIM.app Architektur</title>
+<meta name="claude:search" content="Architekturüberblick über geoBIM.app, einen CesiumJS-Viewer für BIM- und GIS-Daten im Browser. Ein Diagramm zeigt, wie Browser, PHP-Server, Cesium ion, Firebase und offene Geodaten zusammenspielen, dazu Ladereihenfolge der Skripte, größte Module, Regeln, Deployment, Nachbar-Repos und automatisch berechnete Befunde. Dunkles Layout in Teal, ähnlich einer technischen Systemdokumentation.">
+<!-- Generated data: data.json from dev/architecture/build.mjs (run /architektur-seite) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0D1017;--deep:#07090d;--panel:#151b25;--line:#2a3342;--ink:#E2E8F0;--mute:#94a3b8;--teal:#2ECFB0;--teal-d:#25A98F;--warn:#f5b84a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05;margin:0 0 14px;font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 10px;font-weight:700}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px}
+.small{font-size:13px;color:var(--mute)}
+a{color:var(--teal)}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;color:var(--teal);overflow-wrap:anywhere}
+.hero{background:var(--deep)}
+.nav{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--deep);font-size:14px}
+.nav a{flex:none;color:var(--mute);text-decoration:none;padding:6px 0}
+.nav a:hover,.nav a:focus-visible{color:var(--teal)}
+.stand{font-size:13px;color:var(--mute);margin:0 0 18px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:2px;margin:22px 0 26px;background:var(--line);border:1px solid var(--line)}
+.figs div{background:var(--deep);padding:14px 16px}
+.figs b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;color:var(--teal);font-weight:700;font-variant-numeric:tabular-nums}
+.figs span{font-size:13px;color:var(--mute)}
+figure{margin:0}
+.dia{overflow-x:auto;background:var(--panel);border:1px solid var(--line);padding:12px}
+.dia svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:90ch}
+.alt{background:var(--panel)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,3vw,40px)}
+.steps{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:2px;background:var(--line);border:1px solid var(--line)}
+.steps li{background:var(--bg);padding:12px 16px;display:grid;grid-template-columns:2.2em 1fr;gap:10px}
+.alt .steps li{background:var(--panel)}
+.steps i{font-style:normal;font-weight:700;color:var(--teal)}
+.seq{display:flex;height:42px;margin:18px 0 8px;border:1px solid var(--line)}
+.seq div{background:var(--c);border-right:1px solid var(--bg);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#0D1017;overflow:hidden}
+.legend{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:8px 28px}
+.legend li{display:grid;grid-template-columns:14px 4.6em 1fr;gap:10px;align-items:baseline;font-size:15px}
+.legend s{width:14px;height:14px;background:var(--c);display:inline-block;text-decoration:none;align-self:center}
+.legend b{font-variant-numeric:tabular-nums}
+.legend em{font-style:normal;color:var(--mute);font-size:13px;display:block}
+details{margin-top:18px}
+summary{cursor:pointer;color:var(--teal);font-size:15px;padding:10px 0;min-height:44px}
+summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.all{list-style:none;margin:6px 0 0;padding:0;columns:16em auto;column-gap:28px;font-size:14px}
+.all li{break-inside:avoid;display:grid;grid-template-columns:2.6em 10px 1fr;gap:8px;align-items:center;padding:2px 0}
+.all span{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.all s{width:10px;height:10px;background:var(--c);display:inline-block}
+.all code{font-size:13px}
+.all em{font-style:normal;color:var(--mute);font-size:12px}
+.all .nov{color:var(--warn)}
+.bars{margin-top:16px;display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,13em) 1fr 4.2em;gap:12px;align-items:center;font-size:14px}
+.bar code{font-size:13px;display:block}
+.bar small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+.bar .t{background:var(--line);height:18px}
+.bar .t div{height:100%;background:var(--teal-d)}
+.bar .t div.top{background:var(--teal)}
+.bar>span{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:13px}
+td b{color:var(--teal)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:2px;background:var(--line);border:1px solid var(--line);margin-top:18px}
+.rules div{background:var(--bg);padding:14px 16px;font-size:15px}
+.rules div.g{background:#10231f}
+.rules i{font-style:normal;font-weight:700;color:var(--mute);margin-right:6px}
+.rules small{display:block;margin-top:6px;font-size:13px;color:var(--teal)}
+.repos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:2px;background:var(--line);border:1px solid var(--line);margin-top:18px}
+.repos div{background:var(--panel);padding:14px 16px}
+.repos p{font-size:15px;margin:0;color:var(--mute)}
+.note{border-left:3px solid var(--warn);padding:4px 0 4px 14px;margin:14px 0}
+.note b{color:var(--warn)}
+.ok{border-left:3px solid var(--teal);padding:4px 0 4px 14px;margin:18px 0 0}
+.items{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
+.find details{margin-top:8px}
+.find summary{font-size:14px;padding:6px 0;min-height:0}
+.err{color:var(--warn)}
+footer{border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,9em) 1fr 3.6em}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<nav class="nav" aria-label="Abschnitte">
+  <a href="#system">System</a><a href="#modell">Modell-Weg</a><a href="#rollen">Rollen</a><a href="#laden">Ladereihenfolge</a><a href="#module">Größte Module</a><a href="#regeln">Regeln</a><a href="#deploy">Deployment</a><a href="#umfeld">Umfeld</a><a href="#befunde">Befunde</a>
+</nav>
+
+<header class="band hero" id="system">
+<div class="wrap">
+  <h1>geoBIM.app: ein Viewer ohne Build, <span data-k="scripts">…</span> Skripte um ein globales Objekt</h1>
+  <p class="stand" id="stand">Lade data.json …</p>
+  <p class="lead">Ein CesiumJS-Viewer für IFC-Modelle, Punktwolken und Geodaten im Browser. Jedes Modul hängt sich an <code>window.BimViewer</code>, ein PHP-Server liefert die eigenen Modelle aus, Cesium ion und Firebase erledigen Tiles, Gelände und Anmeldung.</p>
+  <div class="figs" id="figs"></div>
+  <figure>
+    <div class="dia">
+    <svg viewBox="0 0 1000 540" role="img" id="dia" aria-label="Systemdiagramm von geoBIM.app">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2ECFB0"/></marker>
+      </defs>
+      <g font-family="Inter,Segoe UI,sans-serif" font-size="12" fill="currentColor">
+        <text x="20" y="30" font-size="13" font-weight="700" fill="#94a3b8">Quellen</text>
+        <g fill="none" stroke="currentColor" stroke-opacity=".45">
+          <rect x="20" y="44" width="170" height="50" rx="6"/><rect x="20" y="104" width="170" height="50" rx="6"/><rect x="20" y="164" width="170" height="50" rx="6"/><rect x="20" y="224" width="170" height="50" rx="6"/>
+        </g>
+        <text x="32" y="66" font-weight="600">Rhino-Plugin</text><text x="32" y="83" fill="#94a3b8">IFC 4 oder GLB</text>
+        <text x="32" y="126" font-weight="600">Revit-Add-in</text><text x="32" y="143" fill="#94a3b8">IFC 4 oder GLB</text>
+        <text x="32" y="186" font-weight="600">Blender-Extension</text><text x="32" y="203" fill="#94a3b8">IFC 4 oder GLB</text>
+        <text x="32" y="246" font-weight="600">Drag &amp; Drop</text><text x="32" y="263" fill="#94a3b8">IFC, GLB, Punktwolke</text>
+        <g stroke="currentColor" stroke-opacity=".6" fill="none">
+          <path d="M190 69H222M190 129H222M190 189H222M190 249H222M222 69V430"/>
+          <path d="M222 430H258" marker-end="url(#ar)"/>
+        </g>
+        <text x="20" y="300" fill="#94a3b8">Plugins mit Plugin-Token,</text>
+        <text x="20" y="316" fill="#94a3b8">Browser mit Owner- oder</text>
+        <text x="20" y="332" fill="#94a3b8">Mitglieder-Sitzung</text>
+
+        <rect x="260" y="20" width="390" height="270" rx="8" fill="#151b25" stroke="#2ECFB0" stroke-width="1.5"/>
+        <text x="278" y="46" font-size="14" font-weight="700">Browser · viewer.geobim.app</text>
+        <text x="278" y="64" fill="#94a3b8">index.html lädt <tspan data-k="scripts">…</tspan> Skripte in fester Reihenfolge</text>
+        <rect x="355" y="80" width="200" height="58" rx="6" fill="#10231f" stroke="#2ECFB0"/>
+        <text x="455" y="104" text-anchor="middle" font-weight="700" fill="#2ECFB0">window.BimViewer</text>
+        <text x="455" y="122" text-anchor="middle" fill="#94a3b8">viewer · loadedAssets</text>
+        <g fill="none" stroke="currentColor" stroke-opacity=".35">
+          <rect x="278" y="160" width="112" height="28" rx="4"/><rect x="399" y="160" width="112" height="28" rx="4"/><rect x="520" y="160" width="112" height="28" rx="4"/>
+          <rect x="278" y="196" width="112" height="28" rx="4"/><rect x="399" y="196" width="112" height="28" rx="4"/><rect x="520" y="196" width="112" height="28" rx="4"/>
+        </g>
+        <g text-anchor="middle" font-size="11.5">
+          <text x="334" y="178">core.js</text><text x="455" y="178">features.js</text><text x="576" y="178">layerManager.js</text>
+          <text x="334" y="214">comments.js</text><text x="455" y="214">site-analysis.js</text><text x="576" y="214">panels-ui.js</text>
+        </g>
+        <g stroke="#2ECFB0" stroke-opacity=".7"><path d="M334 160V150H576V160M455 150V138"/></g>
+        <text x="455" y="248" text-anchor="middle" fill="#94a3b8">und <tspan data-k="moreScripts">…</tspan> weitere lokale Skripte rund um BimViewer</text>
+        <text x="455" y="268" text-anchor="middle" fill="#94a3b8">kein Framework, kein Bundler</text>
+
+        <rect x="260" y="360" width="390" height="160" rx="8" fill="#151b25" stroke="currentColor" stroke-opacity=".5"/>
+        <text x="278" y="386" font-size="14" font-weight="700">Server · Apache + PHP</text>
+        <g fill="none" stroke="currentColor" stroke-opacity=".35">
+          <rect x="278" y="400" width="172" height="48" rx="4"/><rect x="460" y="400" width="172" height="48" rx="4"/>
+          <rect x="278" y="456" width="172" height="48" rx="4"/><rect x="460" y="456" width="172" height="48" rx="4"/>
+        </g>
+        <text x="290" y="420" font-weight="600">api/*.php</text><text x="290" y="437" fill="#94a3b8"><tspan data-k="endpoints">…</tspan> Endpunkte</text>
+        <text x="472" y="420" font-weight="600">model/</text><text x="472" y="437" fill="#94a3b8">Tilesets, GLB, Punktwolken</text>
+        <text x="290" y="476" font-weight="600">Konvertierung</text><text x="290" y="493" fill="#94a3b8">IFC-Tiler, py3dtiles-Worker</text>
+        <text x="472" y="476" font-weight="600">Zugriff</text><text x="472" y="493" fill="#94a3b8">Sitzung, Mitglieder, Share-Links</text>
+
+        <path d="M400 358V294" stroke="#2ECFB0" stroke-width="1.6" marker-end="url(#at)"/>
+        <text x="392" y="322" text-anchor="end" fill="#2ECFB0">Tiles über model-file.php</text>
+        <path d="M520 292V356" stroke="currentColor" stroke-opacity=".7" marker-end="url(#ar)"/>
+        <text x="530" y="322">Upload, Teilen, Platzierung</text>
+
+        <text x="790" y="30" font-size="13" font-weight="700" fill="#94a3b8">Dienste</text>
+        <g fill="none" stroke="currentColor" stroke-opacity=".45">
+          <rect x="790" y="44" width="190" height="56" rx="6"/><rect x="790" y="110" width="190" height="56" rx="6"/><rect x="790" y="176" width="190" height="56" rx="6"/><rect x="790" y="242" width="190" height="56" rx="6"/>
+        </g>
+        <text x="802" y="67" font-weight="600">Cesium ion</text><text x="802" y="85" fill="#94a3b8">3D Tiles, Gelände, Google 3D</text>
+        <text x="802" y="133" font-weight="600">Firebase</text><text x="802" y="151" fill="#94a3b8">Anmeldung, Firestore</text>
+        <text x="802" y="199" font-weight="600">Bentley iTwin</text><text x="802" y="217" fill="#94a3b8">iModels, Token-Relay</text>
+        <text x="802" y="265" font-weight="600">Offene Geodaten</text><text x="802" y="283" fill="#94a3b8">Karten, DGM, Sensoren</text>
+        <g stroke="currentColor" stroke-opacity=".7">
+          <path d="M652 72H786" marker-start="url(#ar)" marker-end="url(#ar)"/>
+          <path d="M652 138H786" marker-start="url(#ar)" marker-end="url(#ar)"/>
+          <path d="M652 204H786" marker-end="url(#ar)"/>
+          <path d="M652 270H786" marker-end="url(#ar)"/>
+        </g>
+        <g font-size="11" fill="#94a3b8" text-anchor="middle">
+          <text x="719" y="66">Tiles, OAuth</text><text x="719" y="132">Login, Kommentare</text><text x="719" y="198">Modelle laden</text><text x="719" y="264">WMS, Mapterhorn</text>
+        </g>
+
+        <rect x="790" y="430" width="190" height="56" rx="6" fill="none" stroke="currentColor" stroke-opacity=".45"/>
+        <text x="802" y="453" font-weight="600">GitHub Actions</text><text x="802" y="471" fill="#94a3b8">main und staging</text>
+        <path d="M788 458H654" stroke="currentColor" stroke-opacity=".7" marker-end="url(#ar)"/>
+        <text x="719" y="450" text-anchor="middle" font-size="11" fill="#94a3b8">Deploy</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Wer mit wem spricht. Teal markiert den Weg, über den die eigenen Modelle in den Viewer kommen: vom Server, nur an Berechtigte. Gäste ohne Anmeldung bekommen nichts von Cesium ion, sondern Mapterhorn-Gelände, offene Basiskarten, die Modelle aus <code>model/guest-models.json</code> und über einen Share-Link die Modelle der geteilten Szene.</figcaption>
+  </figure>
+</div>
+</header>
+
+<section class="band alt" id="modell">
+<div class="wrap grid2">
+  <div>
+    <h2>Ein Modell kommt über den eigenen Server oder über Cesium ion</h2>
+    <p>Seit dem eigenen Tiler muss ein Modell nicht mehr durch Cesium ion. Der Server erzeugt 3D Tiles 1.1 mit allen Property-Sets, legt sie unter <code>model/</code> ab und liefert sie nur an Berechtigte aus. Der Viewer liest Eigenschaften direkt aus den Tiles, ohne IFC zu parsen.</p>
+    <p class="small">Die Plugins für Rhino, Revit und Blender können alternativ in ein eigenes Cesium-ion-Konto hochladen.</p>
+  </div>
+  <ol class="steps">
+    <li><i>1</i><div><h3>Hochladen</h3>IFC, GLB oder Punktwolke (LAS, LAZ, E57, PLY, bis 3 GB) per Drag &amp; Drop oder aus einem Plugin mit Plugin-Token, alles über <code>api/pointcloud-upload.php</code>.</div></li>
+    <li><i>2</i><div><h3>Konvertieren</h3>IFC wird zu 3D Tiles 1.1 mit <code>EXT_structural_metadata</code>, georeferenziert aus <code>IfcMapConversion</code>. Punktwolken wandelt ein Hintergrund-Worker mit py3dtiles. Ein GLB bleibt, wie es ist, mitgesendete Koordinaten werden seine Platzierung.</div></li>
+    <li><i>3</i><div><h3>Ablegen und finden</h3>Das Ergebnis landet in <code>model/</code> oder im Mitgliederbereich <code>model/users/&lt;bereich&gt;/</code>. <code>api/models.php</code> findet es automatisch.</div></li>
+    <li><i>4</i><div><h3>Ausliefern</h3><code>api/model-file.php</code> prüft Sitzung, Mitgliederbereich, Gästeliste oder Share-Link und den Pfad, dann gehen die Kacheln mit Cache-Headern raus.</div></li>
+    <li><i>5</i><div><h3>Anzeigen und abfragen</h3><code>core.js</code> lädt das Tileset in <code>loadedAssets</code>. <code>features.js</code> wählt Elemente mit <code>scene.pickAsync()</code> und liest Eigenschaften mit <code>feature.getProperty()</code>.</div></li>
+  </ol>
+</div>
+</section>
+
+<section class="band" id="rollen">
+<div class="wrap">
+  <h2>Vier Rollen bestimmen, welche Modelle und Dienste jemand sieht</h2>
+  <p>Firebase meldet an, der Server entscheidet über <code>model/</code>, bei jeder Anfrage neu. Die Mitgliederliste liegt nur auf dem Server, nicht im öffentlichen Repo.</p>
+  <table class="stack">
+    <thead><tr><th>Rolle</th><th>Wie man sie bekommt</th><th>Modelle</th><th>Dienste</th></tr></thead>
+    <tbody>
+      <tr><td><b>Gast</b></td><td>ohne Anmeldung, auch <code>/demo</code> oder ein Share-Link</td><td>die Einträge aus <code>guest-models.json</code>, die Modelle geöffneter Share-Links, iTwin-Demo</td><td>kein Cesium ion: Mapterhorn-Gelände, TopPlusOpen, offene Karten, Nominatim-Suche</td></tr>
+      <tr><td><b>Angemeldet</b></td><td>E-Mail und Passwort über Firebase</td><td>eigene Cesium-ion-Assets nach OAuth2 PKCE, eigene iModels</td><td>Cesium ion, Kommentare, Szenen, Messungen in Firestore</td></tr>
+      <tr><td><b>Mitglied</b></td><td>bestätigte E-Mail steht in der Mitgliederliste auf dem Server</td><td>eigener Bereich <code>model/users/&lt;bereich&gt;/</code> mit Speicherkontingent</td><td>eigene Modelle hochladen, platzieren, löschen und per Share-Link teilen</td></tr>
+      <tr><td><b>Owner</b></td><td>Owner-Konto, Session-Cookie</td><td>alles unter <code>model/</code>, auch die Mitgliederbereiche</td><td>dazu Plugin-Tokens für Rhino, Revit und Blender</td></tr>
+    </tbody>
+  </table>
+</div>
+</section>
+
+<section class="band alt" id="laden">
+<div class="wrap">
+  <h2>Die Reihenfolge in index.html ist die Architektur</h2>
+  <p>Ohne Bundler gibt es keine Imports. Ein Modul kann beim Laden nur nutzen, was vor ihm geladen wurde. Deshalb ist die Reihenfolge der <span data-k="scripts">…</span> <code>&lt;script&gt;</code>-Tags die eigentliche Abhängigkeitsstruktur. <code>qa-check.sh</code> prüft sie in Sektion 13 mit <code>tools/depcheck.js</code>.</p>
+  <div class="seq" id="seq" aria-hidden="true"></div>
+  <ul class="legend" id="legend"></ul>
+  <p class="small" id="loadernote"></p>
+  <details>
+    <summary>Alle Skripte in Ladereihenfolge</summary>
+    <ol class="all" id="all"></ol>
+  </details>
+</div>
+</section>
+
+<section class="band" id="module">
+<div class="wrap grid2">
+  <div>
+    <h2 id="modh">Die größten Module</h2>
+    <p id="modp"></p>
+    <p class="small">Zeilen je Datei, gezählt über alle versionierten <code>.js</code>-Dateien im Hauptordner. Zweck aus der Module Reference in <code>FEATURES.md</code>, sonst aus der Feature-Tabelle.</p>
+  </div>
+  <div class="bars" id="bars"></div>
+</div>
+</section>
+
+<section class="band alt" id="regeln">
+<div class="wrap">
+  <h2 id="rulesh">Regeln für Claude Code</h2>
+  <p id="rulesp">Die Regeln stehen in der <code>CLAUDE.md</code> des Repos.</p>
+  <div class="rules" id="rules"></div>
+</div>
+</section>
+
+<section class="band" id="deploy">
+<div class="wrap grid2">
+  <div>
+    <h2>Ein Push ist das Deployment</h2>
+    <p>Es gibt keinen Build-Schritt. Eine GitHub Action holt den Stand auf den Server: <code>staging</code> nach beta.geobim.app, <code>main</code> nach viewer.geobim.app. Jede Umgebung hat einen eigenen Deploy-Key, der nur ihr Skript ausführen darf.</p>
+    <p class="note"><b>Nie auf dem Server ändern.</b> Schlägt ein Deploy fehl, liegt dort etwas, das nicht im Repo ist. Diagnostiziert wird auf dem Server, korrigiert im Repo.</p>
+  </div>
+  <ol class="steps">
+    <li><i>1</i><div><h3>Lokal ändern</h3>Neues Feature als eigenes Modul, in <code>index.html</code> mit <code>?v=JJJJMMTT</code> einbinden, <code>CHANGELOG.md</code> ergänzen.</div></li>
+    <li><i>2</i><div><h3>QA</h3><code>bash qa-check.sh</code> muss 0 Errors zeigen.</div></li>
+    <li><i>3</i><div><h3>staging</h3><code>git push --force-with-lease origin HEAD:staging</code> und auf beta.geobim.app prüfen. Trägt staging Arbeit, die noch nicht auf main ist, vorher auf <code>origin/staging</code> mergen.</div></li>
+    <li><i>4</i><div><h3>main</h3><code>git push origin HEAD:main</code> geht live auf viewer.geobim.app. <code>main</code> nur vorwärts, nie force-pushen<span id="fpguard"></span>.</div></li>
+  </ol>
+</div>
+</section>
+
+<section class="band alt" id="umfeld">
+<div class="wrap">
+  <h2 id="reposh">Nachbar-Repos liefern Modelle zu oder bauen auf geoBIM.app auf</h2>
+  <div class="repos" id="repos"></div>
+</div>
+</section>
+
+<section class="band" id="befunde">
+<div class="wrap">
+  <h2 id="findh">Befunde</h2>
+  <p>Berechnet aus dem Repo, nicht von Hand geschrieben: Ein behobener Befund verschwindet beim nächsten Lauf von <code>build.mjs</code>.</p>
+  <div id="findings"></div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap" id="foot">Erzeugt mit <code>dev/architecture/build.mjs</code> aus dem Repo <code>geobim-app/geobim</code>.</div>
+</footer>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const num = n => Number(n).toLocaleString('de-DE');
+  const day = s => { const [y, m, d] = String(s || '').split('-'); return d ? `${+d}.${+m}.${y}` : String(s || '?'); };
+  const words = ['Kein','Ein','Zwei','Drei','Vier','Fünf','Sechs','Sieben','Acht','Neun','Zehn','Elf','Zwölf'];
+  const word = (n, lower) => { const w = n < words.length ? words[n] : num(n); return lower ? w.toLowerCase().replace(/^ein$/, 'eine').replace(/^kein$/, 'keine') : w; };
+  // `code` in rule texts → <code>, everything else escaped
+  const codeText = s => String(s).split('`').map((p, i) => (i % 2 ? `<code>${esc(p)}</code>` : esc(p))).join('');
+  const setK = (k, v) => document.querySelectorAll(`[data-k="${k}"]`).forEach(e => { e.textContent = v; });
+  const color = c => (/^#[0-9a-f]{3,8}$/i.test(c) ? c : '#94a3b8');
+  // Colours, flex and widths from data-* (no style attributes in the markup)
+  const applyStyles = () => {
+    document.querySelectorAll('[data-c]').forEach(e => e.style.setProperty('--c', color(e.dataset.c)));
+    document.querySelectorAll('[data-f]').forEach(e => { e.style.flex = String(+e.dataset.f || 1); });
+    document.querySelectorAll('[data-w]').forEach(e => { e.style.width = (+e.dataset.w || 0) + '%'; });
+  };
+
+  const repos = [
+    ['geobim-tiler', 'Eigenes Hosting und IFC-Tiler: IFC zu 3D Tiles 1.1 mit Metadaten, quantisiert und meshopt-komprimiert. Ersetzt Hosting und BIM-Tiler von Cesium ion.'],
+    ['geobim-rhino', 'Rhino-8-Plugin: lädt Modelle als IFC 4 oder GLB zu geoBIM.app oder in ein eigenes Cesium-ion-Konto.'],
+    ['revit_geobim.app', 'Revit-Add-in nach Vorbild des Rhino-Plugins: georeferenzierter Upload als IFC 4 oder GLB zu geoBIM.app oder Cesium ion.'],
+    ['geobim-blender', 'Blender-Extension: Szene georeferenzieren, IFC 4 und GLB exportieren und zu geoBIM.app oder Cesium ion hochladen.'],
+    ['bridge_geobim_app', 'Brücken-Modeler entlang einer Achse, erzeugt IFC 4.3. Prüf-Viewer ist ifc.geobim.app aus dem Fork ifc-geobim.'],
+    ['tunnel_geobim.app', 'Tunnel-Eingabe für SOFiSTiK 2026: erzeugt CADINP, rechnet lokal, zeigt Netz und Ergebnisse im Browser.'],
+    ['geobim-site', 'Firmen-Website unter geobim.app, leitet alle Viewer-Pfade nach viewer.geobim.app weiter.']
+  ];
+  $('reposh').textContent = `${word(repos.length)} Nachbar-Repos liefern Modelle zu oder bauen auf geoBIM.app auf`;
+  $('repos').innerHTML = repos.map(r => `<div><h3><code>${esc(r[0])}</code></h3><p>${esc(r[1])}</p></div>`).join('');
+
+  function render(d) {
+    const c = d.counts;
+    setK('scripts', num(c.scripts));
+    setK('endpoints', num(c.endpoints));
+    setK('moreScripts', num(c.local + c.loaderScripts - 6));
+    $('stand').textContent = `Stand: ${d.branch} @ ${d.commit} vom ${day(d.commitDate)}${d.dirty ? ' mit lokalen Änderungen' : ''} · Version ${d.version}${d.versionDate ? ' vom ' + day(d.versionDate) : ''}${d.unreleased ? ` · ${d.unreleased} unveröffentlichte Änderungen` : ''} · erzeugt am ${day(d.generated)}`;
+
+    const figs = [
+      [num(c.scripts), `Skripte in index.html, ${num(c.cdn)} davon vom CDN`],
+      [num(c.jsLines), `Zeilen JavaScript in ${num(c.jsFiles)} Dateien`],
+      [num(c.endpoints), `PHP-Endpunkte unter api/, dazu ${num(c.apiHelpers)} Hilfsdateien`],
+      [num(c.css), 'CSS-Dateien'],
+      [d.cesium || '?', 'CesiumJS-Version'],
+      [d.version || '?', 'letzte Version laut CHANGELOG']
+    ];
+    $('figs').innerHTML = figs.map(f => `<div><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+    $('dia').setAttribute('aria-label', `Der Browser lädt ${c.scripts} Skripte rund um window.BimViewer. Eigene Modelle kommen vom PHP-Server mit ${c.endpoints} Endpunkten, Tiles und Gelände von Cesium ion, Anmeldung und Kommentare von Firebase, Karten und Sensoren aus offenen Diensten. Plugins laden über den Server hoch, GitHub Actions deployt auf den Server.`);
+
+    // Load order: one block per run of consecutive scripts of one group
+    const gById = new Map(d.groups.map(g => [g.id, g]));
+    const runs = [];
+    d.scripts.forEach(s => { const last = runs.at(-1); if (last && last.g === s.group) last.n++; else runs.push({ g: s.group, n: 1 }); });
+    $('seq').innerHTML = runs.map(r => `<div data-c="${esc(gById.get(r.g).color)}" data-f="${r.n}">${r.n >= 9 ? r.n : ''}</div>`).join('');
+    $('legend').innerHTML = d.groups.filter(g => g.count).map(g => {
+      const files = g.files.slice(0, 4).join(', ') + (g.files.length > 4 ? ` … (${g.count})` : '');
+      return `<li><s data-c="${esc(g.color)}"></s><b>${g.from}–${g.to}</b><span>${esc(g.id + ' · ' + g.name)}<em>${esc(files)}</em></span></li>`;
+    }).join('');
+    $('loadernote').textContent = `Dazu lädt panels-ui-loader.js die Panel-UI selbst nach: ${c.loaderScripts} Skripte (panels-ui.js und panels-*.js), nicht in index.html.`;
+    $('all').innerHTML = d.scripts.map((s, i) => `<li><span>${i + 1}</span><s data-c="${esc(gById.get(s.group).color)}"></s><div><code>${esc(s.file)}</code> ${s.local ? (s.v ? '' : '<em class="nov">ohne ?v=</em>') : '<em>CDN</em>'}</div></li>`).join('');
+
+    // Largest modules
+    const L = d.largest, max = L[0].lines;
+    const big = L.filter(m => m.lines >= 2000).length;
+    $('modh').textContent = big > 1 ? `${word(big)} Module haben über 2.000 Zeilen` : `${L[0].file} ist mit ${num(L[0].lines)} Zeilen das größte Modul`;
+    $('modp').textContent = `Am schwersten sind ${L[0].file} (${num(L[0].lines)} Zeilen) und ${L[1].file} (${num(L[1].lines)}). Die zehn größten Module machen ${Math.round(d.largestShare * 100)} % des gesamten JavaScripts aus.`;
+    $('bars').innerHTML = L.map((m, i) => `<div class="bar"><div><code>${esc(m.file)}</code>${m.purpose ? `<small>${esc(m.purpose)}</small>` : ''}</div><div class="t"><div class="${i < 2 ? 'top' : ''}" data-w="${(m.lines / max * 100).toFixed(1)}"></div></div><span>${num(m.lines)}</span></div>`).join('');
+
+    // Rules
+    const g = d.guard, covered = d.rules.filter(r => r.guard).length;
+    $('rulesh').textContent = g ? `${word(d.rules.length)} Regeln, ${word(covered, true)} davon prüft geobim-guard automatisch` : `${word(d.rules.length)} Regeln für Claude Code`;
+    $('rulesp').innerHTML = 'Die Regeln stehen in der <code>CLAUDE.md</code> des Repos, diese Liste ist daraus gelesen.' + (g ? ` Das Claude-Code-Plugin <code>geobim-guard</code> (${esc(g.version)}) setzt die mechanisch prüfbaren als Hooks durch. Grün hinterlegt sind die, die es nennt.` : '');
+    $('rules').innerHTML = d.rules.map(r => `<div class="${r.guard ? 'g' : ''}"><i>${esc(r.n)}</i>${codeText(r.text)}${r.guard ? '<small>geobim-guard</small>' : ''}</div>`).join('');
+    if (g && g.forcePushMain) $('fpguard').textContent = ' (geobim-guard blockt es)';
+
+    // Findings
+    const F = d.findings;
+    $('findh').textContent = F.length ? `${word(F.length)} ${F.length === 1 ? 'Befund' : 'Befunde'} aus dem aktuellen Stand` : 'Keine offenen Befunde';
+    $('findings').innerHTML = F.length ? `<ol class="steps find">${F.map((f, i) => {
+      const items = f.items.map(x => `<li><code>${esc(x)}</code></li>`).join('');
+      const list = !f.items.length ? '' : f.items.length <= 8 ? `<ul class="items">${items}</ul>` : `<details><summary>${f.items.length} Einträge zeigen</summary><ul class="items">${items}</ul></details>`;
+      return `<li><i>${i + 1}</i><div><h3>${esc(f.title)}</h3>${esc(f.detail)}${list}</div></li>`;
+    }).join('')}</ol>` : '<p class="ok">Alle lokalen Dateien tragen <code>?v=</code>, CLAUDE.md nennt nur Dateien, die es gibt, jedes Skript steht in der Module Reference, Versionen stimmen überein, nichts ist unveröffentlicht.</p>';
+
+    $('foot').innerHTML = `Erzeugt mit <code>dev/architecture/build.mjs</code> am ${esc(day(d.generated))} aus <code>geobim-app/geobim</code>, Branch <code>${esc(d.branch)}</code>, Commit <code>${esc(d.commit)}</code>. Zeilen: alle versionierten <code>.js</code>-Dateien im Hauptordner. Endpunkte: <code>api/*.php</code> ohne die Hilfsdateien <code>api/_*.php</code>. Gruppen der Ladereihenfolge: <code>dev/architecture/groups.json</code>. Rollen, Modell-Weg, Deployment und Nachbar-Repos sind fester Text der Seite.`;
+    applyStyles();
+  }
+
+  fetch('data.json', { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(render)
+    .catch(e => { const s = $('stand'); s.className = 'stand err'; s.textContent = 'data.json konnte nicht geladen werden (' + e.message + '). Lokal: Seite über einen Webserver öffnen, nicht als Datei.'; });
+}
+</script>
+</body>
+</html>

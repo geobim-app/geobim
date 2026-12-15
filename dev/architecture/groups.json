@@ -1,0 +1,33 @@
+{
+  "_comment": "Groups of the load order in index.html, as in CLAUDE.md (Modulare Architektur). Every <script src> in index.html must be in exactly one group: build.mjs stops with an error otherwise. Local scripts by path, CDN scripts by the file name at the end of their URL. Files that index.html does not load (yet) are allowed here, e.g. modules that are only on staging.",
+  "groups": [
+    { "id": 0, "name": "Konfiguration & Libs", "color": "#5b6b80",
+      "files": ["config.js", "Cesium.js", "firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js", "lucide.min.js", "panels-ui-loader.js"] },
+    { "id": 1, "name": "Demo-Modi & Splash", "color": "#7f8ea3",
+      "files": ["demo.js", "wea-demo.js", "bridge-inspector.js", "stage-twin.js", "share-view.js", "splash-screen.js"] },
+    { "id": 2, "name": "Anmeldung", "color": "#a3b1c4",
+      "files": ["ion-auth.js", "auth.js", "auth-gate.js"] },
+    { "id": 3, "name": "Kern", "color": "#2ECFB0",
+      "files": ["core.js", "render-resolution.js", "clipping-planes-guard.js", "features.js", "hideFeatures.js", "model-scope.js", "comments.js", "inspection.js", "inspection-report.js", "geoid_terrain.js", "pointcloud.js", "pointcloud-upload.js", "pointcloud-autocolor.js"] },
+    { "id": 4, "name": "Section-Inhalte", "color": "#25A98F",
+      "files": ["ui-pointcloud-section.js", "ui-splat-section.js", "ui-about-section.js", "ui-lighting-section.js", "ui-settings-section.js", "ui-comments-section.js", "ui-visibility-section.js", "ui-ifc-section.js", "ui-revit-section.js", "ui-assets-section.js", "ui-drawing-section.js", "ui-views-section.js", "ui-scenes-section.js", "ui-split-section.js", "ui-site-section.js", "ui-layer-section.js"] },
+    { "id": 5, "name": "Geo, Messen, Clipping", "color": "#1f8a76",
+      "files": ["geoid.js", "projected-coords.js", "measurement.js", "measurement-store.js", "clipping.js", "touch-draw.js", "z-offset.js"] },
+    { "id": 6, "name": "Karten & Gelände", "color": "#5fe0c6",
+      "files": ["layerManager.js", "mapterhorn-terrain.js", "swissbuildings3d.js", "arcgis.js", "terrain-style.js", "open-basemaps.js", "gis-files.js", "gis-track-player.js"] },
+    { "id": 7, "name": "Licht", "color": "#8fd3c4",
+      "files": ["lighting.js", "ibl.js", "postfx.js", "atmosphere.js", "ui-lighting-standalone.js"] },
+    { "id": 8, "name": "UI, Analyse, Schnitte", "color": "#b9efe3",
+      "files": ["ui.js", "split-compare.js", "guest-no-ion.js", "ui-clipping-extension.js", "clipping-pit.js", "site-analysis.js", "ui-z-offset-extension.js", "clipping-planes.js", "alignment-section.js", "section-profile.js"] },
+    { "id": 9, "name": "Konto, Platzierung, 4D, Szenen & Teilen", "color": "#3fb8a0",
+      "files": ["account-ui.js", "ion-layer-assets.js", "owner-session.js", "plugin-tokens.js", "placement-save.js", "sequencing.js", "construction-schedule.js", "glb-gizmo.js", "scenes.js", "site-analysis-scenes.js", "scenes-store.js", "scenes-share.js", "share-comments-host.js", "demo-scenes.js", "model-link.js", "view-flights.js", "wea-shadow.js", "wea-live-wind.js", "wea-scene.js"] },
+    { "id": 10, "name": "Splats & iTwin", "color": "#7f8ea3",
+      "files": ["splat.js", "splat-ui.js", "splat-gizmo.js", "itwin-demo.js", "itwin-auth.js", "itwin-models.js", "itwin-display.js"] },
+    { "id": 11, "name": "Navigation", "color": "#5b6b80",
+      "files": ["firstperson.js", "thirdperson.js", "sib.js"] },
+    { "id": 12, "name": "Abschluss, Hilfe, Export, VR", "color": "#a3b1c4",
+      "files": ["ui-helpers-modern.js", "about-feedback.js", "onboarding.js", "jszip.min.js", "bcf-export.js", "screenshot.js", "webxr.js", "webxr-locomotion.js", "webxr-settings.js"] },
+    { "id": 13, "name": "Sensoren", "color": "#cbd5e1",
+      "files": ["iot.js", "mqtt.min.js", "sensorthings.js", "sensor-buttons.js"] }
+  ]
+}

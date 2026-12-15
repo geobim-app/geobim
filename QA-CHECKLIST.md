@@ -179,3 +179,4 @@ Run `bash qa-check.sh` for automated checks, then complete this manual checklist
 - [ ] FEATURES.md footer `*Updated <date> — v<version>*` = CHANGELOG version (`qa-check.sh` section 11 checks the footer and that every script in `index.html` is mentioned)
 - [ ] README.md feature list covers the new features
 - [ ] Splash and About: version, Features tab and Shortcuts tab updated
+- [ ] `/architektur-seite` ausführen: architecture page (`dev/architecture/`) regenerated and published, `qa-check.sh` section 14 green

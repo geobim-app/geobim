@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Architekturseite aus dem Repo** (neu `dev/architecture/build.mjs`, `dev/architecture/groups.json`, `dev/architecture/data.json`, `dev/architecture/index.html`, `.claude/skills/architektur-seite/SKILL.md`; `qa-check.sh`, `QA-CHECKLIST.md`, `FEATURES.md`, `.gitignore`): Die Architekturseite (Claude-Artifact) wird nicht mehr von Hand gepflegt. `build.mjs` (Node, ohne Abhängigkeiten) liest `index.html`, `CHANGELOG.md`, `CLAUDE.md`, `FEATURES.md` und `git ls-files` und schreibt `data.json`: Skripte in Ladereihenfolge mit Gruppe aus `groups.json` (ein Skript ohne Gruppe bricht mit Fehler ab), Zahlen, die zehn größten Module, die Regeln aus CLAUDE.md und berechnete Befunde (lokale Dateien ohne `?v=`, in CLAUDE.md genannte Dateien, die es nicht gibt oder die nicht geladen werden, Skripte ohne Eintrag in der Module Reference, FEATURES-Fußzeile ≠ CHANGELOG, Einträge unter Unreleased). `index.html` rendert alles Veränderliche aus `data.json`, Rollen, Modell-Weg, Deployment und Nachbar-Repos bleiben fester Text und sind am Code nachgezogen (19 PHP-Endpunkte statt 26, die 7 `api/_*.php` sind Hilfsdateien; Mitglieder laden selbst hoch; Plugin-Tokens auch für Revit und Blender; Share-Links). `/architektur-seite` erzeugt und veröffentlicht die Seite. `qa-check.sh` Sektion 14 führt `build.mjs --check` aus (Struktur: Skripte und Reihenfolge, Gruppen, Endpunkte, Versionen) und warnt „Architekturseite veraltet: /architektur-seite ausführen“. `.gitignore` lässt `.claude/skills/` zu. `dev/` liefert der Server nicht aus (`.htaccess`, auf beta und viewer geprüft: 403).
+
 ## [2.1.0] — 2026-12-15
 
 Members mit eigenem Modellbereich, Upload aus dem Rhino-Plugin, GLB-Upload mit eigenen Materialien, Basiskarte „Terrain (DGM)“, Bestandsgelände als LandXML, schärferes Rendering auf HiDPI-Bildschirmen und Start mit „Balanced“, Modellauswahl für Share-Links, zwei Sicherheitskorrekturen.

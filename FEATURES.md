@@ -617,7 +617,8 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | Feature | Description | Files |
 |---|---|---|
 | Guided Tour | Spotlight tour with Next/Back/Skip, localStorage persistence (see section 1). | `onboarding.js`, `panels-ui.js` |
-| QA Check Script | Automated pre-release checks, including version consistency and this file: every script in `index.html` must appear here and the footer must carry the CHANGELOG version; every local script and stylesheet in `index.html` needs a `?v=` cache-busting parameter (section 12); no module may read, while loading, something that a later `<script>` defines (section 13). | `qa-check.sh`, `tools/depcheck.js` |
+| QA Check Script | Automated pre-release checks, including version consistency and this file: every script in `index.html` must appear here and the footer must carry the CHANGELOG version; every local script and stylesheet in `index.html` needs a `?v=` cache-busting parameter (section 12); no module may read, while loading, something that a later `<script>` defines (section 13); the architecture page data must match the repo (section 14, warning only). | `qa-check.sh`, `tools/depcheck.js`, `dev/architecture/build.mjs` |
+| Architecture Page | Architecture overview as a Claude artifact, generated from the repo: `dev/architecture/build.mjs` writes `data.json` (scripts in load order with their group from `groups.json`, counts, largest modules, the rules from CLAUDE.md, computed findings), `index.html` renders it. Refreshed and published with the project skill `/architektur-seite`. Not served (`dev/`). | `dev/architecture/`, `.claude/skills/architektur-seite/SKILL.md` |
 | QA Checklist | Manual browser test checklist, including the release documentation. | `QA-CHECKLIST.md` |
 
 ---
