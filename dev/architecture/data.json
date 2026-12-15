@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-15",
- "commit": "bb4915b",
+ "commit": "11b9d92",
  "commitDate": "2026-12-15",
  "branch": "staging-next",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 18,
+ "unreleased": 20,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 117,
@@ -1158,7 +1158,7 @@
   },
   {
    "id": "unreleased",
-   "title": "18 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "20 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Architekturseite aus dem Repo",
@@ -1169,6 +1169,7 @@
     "Punktwolken-Preset „Scan vs. Model“",
     "Grading: Terrassen",
     "Grading: Planum mit Gefälle",
+    "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",
     "CesiumJS 1.147 → 1.148.1",
     "Sensor-Buttons nur, wo sie passen",
     "Guided Tour überarbeitet",
@@ -1178,7 +1179,8 @@
     "Beleuchtung tauscht das Gelände nicht mehr",
     "WEA-Panel lässt sich zuklappen",
     "WEA „Buildings“ für Gäste",
-    "Punktwolken: EDL im Modus „Fixed Size“ und Schatten"
+    "Punktwolken: EDL im Modus „Fixed Size“ und Schatten",
+    "`.claude/` nicht mehr ausgeliefert"
    ]
   }
  ]

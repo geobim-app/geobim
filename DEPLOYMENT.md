@@ -3,9 +3,9 @@
 ## Ablauf
 
 ```
-lokal ändern → bash qa-check.sh → Commit
-  → git push origin HEAD:staging   → beta.geobim.app  (prüfen)
-  → git push origin HEAD:main      → viewer.geobim.app (live)
+Branch von origin/main → lokal ändern → bash qa-check.sh → Commit
+  → auf origin/staging mergen, git push origin HEAD:staging → beta.geobim.app  (prüfen)
+  → Branch nach main (Fast-Forward oder Merge)             → viewer.geobim.app (live)
 ```
 
 | Branch | Ziel | Server-Skript | Checkout |
@@ -24,20 +24,29 @@ Skript starten kann — keine Shell, keine Weiterleitungen. Der Staging-Schlüss
 kann also nie live deployen.
 
 - **`main`** wird nur vorwärts bewegt (`git merge --ff-only`). Kein Force-Push.
-- **`staging`** ist ein Zeiger zum Ausprobieren und darf jederzeit neu gesetzt
-  werden (`--force-with-lease`), z. B. zurück auf `main`.
+- **`staging`** trägt meist mehrere Branches, die noch nicht auf `main` sind.
+  Neue Arbeit wird deshalb auf `origin/staging` gemergt; staging auf einen
+  einzelnen Branch zu setzen würde alles andere von beta nehmen. Neu setzen
+  (`--force-with-lease`) nur bewusst, z. B. zurück auf `main`, wenn beta
+  nichts Offenes mehr trägt.
 - Auf dem Server wird nie direkt etwas geändert.
 
 ### Alltag
 
 ```bash
-# Stand auf beta zeigen (aktueller lokaler Branch)
-git push --force-with-lease origin HEAD:staging
+# Branch auf beta zeigen: auf den aktuellen Stand von staging mergen
+git fetch origin
+git switch -C staging-next origin/staging
+git merge --no-ff <branch>      # Konflikte: CHANGELOG/FEATURES beide Seiten,
+                                # ?v= kombinieren, dev/architecture/data.json neu erzeugen
+bash qa-check.sh
+git push origin HEAD:staging    # Fast-Forward
 
-# passt → live
-git push origin HEAD:main
+# passt → live (den Branch selbst, nicht staging-next)
+git switch <branch>
+git push origin HEAD:main       # Fast-Forward; sonst vorher origin/main hineinmergen
 
-# beta wieder auf den Live-Stand setzen
+# beta wieder auf den Live-Stand setzen (nur wenn staging nichts Offenes trägt)
 git push --force-with-lease origin origin/main:staging
 ```
 

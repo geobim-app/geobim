@@ -178,10 +178,25 @@ Buttons öffnen die entsprechende Section in der Sidebar.
 Automatisch per GitHub Action — kein manuelles `git pull` auf dem Server.
 
 ```
-lokal ändern → bash qa-check.sh → Commit
-  → git push --force-with-lease origin HEAD:staging → beta.geobim.app (prüfen)
-  → git push origin HEAD:main                       → viewer.geobim.app (live)
+Branch von origin/main → lokal ändern → bash qa-check.sh → Commit
+  → auf origin/staging mergen, git push origin HEAD:staging → beta.geobim.app (prüfen)
+  → Branch nach main (Fast-Forward oder Merge)             → viewer.geobim.app (live)
 ```
+
+**staging trägt meist Arbeit, die noch nicht auf main ist** (mehrere Branches, die auf
+beta geprüft werden). Deshalb neue Arbeit immer auf den aktuellen Stand von staging
+mergen, nie staging auf den eigenen Branch setzen: das würde alles andere von beta nehmen.
+
+```bash
+git fetch origin
+git switch -C staging-next origin/staging
+git merge --no-ff <branch>          # Konflikte: CHANGELOG/FEATURES beide Seiten behalten,
+                                     # ?v= kombinieren, dev/architecture/data.json neu erzeugen
+bash qa-check.sh                     # 0 Errors
+git push origin HEAD:staging         # Fast-Forward, kein Force nötig
+```
+
+Nach main kommt der Branch selbst (nicht `staging-next`), erst nach Freigabe auf beta.
 
 | Branch | Ziel | Server-Skript (forced command) |
 |--------|------|--------------------------------|
@@ -189,7 +204,8 @@ lokal ändern → bash qa-check.sh → Commit
 | `main` | viewer.geobim.app = `/var/www/christoflorenz.de` | `/usr/local/bin/geobim-deploy` (`merge --ff-only origin/main`) |
 
 - `.github/workflows/deploy.yml`, Hetzner 168.119.232.12, kein Build-Schritt
-- **`main`** nur vorwärts, nie force-pushen; **`staging`** darf neu gesetzt werden
+- **`main`** nur vorwärts, nie force-pushen; **`staging`** nur bewusst neu setzen
+  (`--force-with-lease`), z. B. zurück auf `main`, wenn beta nichts Offenes mehr trägt
 - **Manuell auslösen:** GitHub → Actions → Deploy → Run workflow
 - Je Umgebung ein eigener Deploy-Key, per `command=` in `authorized_keys` auf ihr Skript beschränkt
 - **Secrets:** `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_KEY` (live), `DEPLOY_STAGING_KEY` (optional `DEPLOY_PORT`)

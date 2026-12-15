@@ -19,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Deployment: neue Arbeit auf staging mergen statt staging neu setzen** (`CLAUDE.md`, `DEPLOYMENT.md`, `dev/architecture/index.html`): Die Anleitung sagte `git push --force-with-lease origin HEAD:staging`. Wörtlich befolgt setzt das staging auf den eigenen Branch und nimmt alles von beta, was noch nicht auf main ist (meist mehrere Branches). Jetzt steht dort der tatsächliche Ablauf: Branch von `origin/main`, auf `origin/staging` mergen (`staging-next`), qa-check, Fast-Forward-Push nach staging; nach der Freigabe den Branch selbst nach main. Konfliktregeln (CHANGELOG/FEATURES beide Seiten, `?v=` kombinieren, `dev/architecture/data.json` neu erzeugen) und wann staging bewusst neu gesetzt werden darf. Schritt 3 der Architekturseite entsprechend.
 - **CesiumJS 1.147 → 1.148.1** (`index.html`, `core.js`, `index.html` `?v=`; Doku `CLAUDE.md`, `FEATURES.md`, `README.md`, `overview.html`, `landing/index.html`): Für uns relevant laut Cesium-Changelog:
   - Ein entferntes `Cesium3DTileset` bleibt nicht mehr mit seinem ganzen Kachelbaum im Speicher (betrifft Szenenwechsel, Modell entfernen, Split-Vergleich).
   - `CustomShader` kompilieren weniger Varianten bei Kacheln mit unterschiedlichen Metadaten.
