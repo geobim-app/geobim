@@ -15,7 +15,7 @@
 | Privacy Policy | German privacy policy for viewer.geobim.app and beta.geobim.app at `/datenschutz` (also `/privacy`), linked from the splash screen and the About dialog: hosting and logs, browser storage and the two cookies (`geobim_owner`, `geobim_share`), Firebase sign-in and Firestore content, uploads and share links, and every external service the browser contacts, grouped by when (every visit, signed in / Cesium ion, only with a feature). A new external service needs a row there in the same commit. | `datenschutz.html`, `legal-styles.css`, `.htaccess` |
 | Onboarding Tour | Spotlight tour on the first visit, guests included (not in `/demo`, share links or StageTwin): 9 steps in the panel UI (welcome, tools, account, load a model, element properties, measure, clip, sun & time, About & help), 4 on the phone (welcome, tools, search, ready), 6 in the classic sidebar; own tours for Bridge Inspector and WEA shadow. Modal: arrow keys page, Esc ends, focus stays in the tooltip, app shortcuts pause; follows resize and rotation. Restart via About & help → "Guided Tour" or About → "Take a guided tour". | `onboarding.js`, `onboarding-styles.css`, `panels-ui.js`, `ui-about-section.js` |
 | Guests without Cesium ion | Without a sign-in (guest, `/demo`) nothing comes from Cesium ion: Mapterhorn open terrain, TopPlusOpen and the open base maps, server models from `model/guest-models.json`, the iTwin demo, OpenStreetMap Nominatim search; any remaining ion request fails fast. | `guest-no-ion.js` |
-| Owner Session | `model/` (uploaded tilesets, GLBs, raw IFCs) is owner-only on the server: `api/model-file.php` checks an HttpOnly session cookie that this module sets after sign-in. | `owner-session.js` |
+| Owner Session | `model/` (uploaded tilesets, GLBs, raw IFCs) is owner-only on the server: `api/model-file.php` checks an HttpOnly session cookie that this module sets after sign-in. Owner and members count only with a verified email address. | `owner-session.js` |
 | About & Feedback | About dialog with About, Features, Shortcuts and Feedback tabs (feedback stored in Firestore). | `about-feedback.js`, `ui-about-section.js` |
 | Cesium Ion Connect | OAuth2 PKCE flow to link personal Cesium Ion accounts. Browse and load private assets. Token persistence via localStorage with automatic refresh. Falls back to server-side demo token. | `ion-auth.js`, `ion-auth-styles.css`, `api/ion-config.php` |
 
@@ -28,9 +28,11 @@
 | Cesium Ion Asset Loading | Load 3D Tiles from Ion via REST API. Guests see the live list of assets the demo token may read (`DEMO_ASSETS` as fallback). Tile content polling after flyTo. | `core.js`, `ui.js` |
 | IFC Upload (own tiler) | Upload `.ifc`; the server tiler converts to 3D Tiles 1.1 (glTF + `EXT_mesh_features` + `EXT_structural_metadata`) with all property sets (`className`, `globalId`, …), georeferenced from `IfcMapConversion` / `IfcSite` / upload position, optional EPSG code and ±0.00 height; `alignments.json` for IfcAlignment. Owner only. | `pointcloud-upload.js`, `ui-assets-section.js`, `api/pointcloud-upload.php`, `scripts/convert_pointcloud.py` |
 | Bentley iTwin Demo | "Load iTwin demo" in the Assets section: station iModel, surrounding-area iModel and reality mesh from the iTwin platform (CesiumJS Sandcastle sample, public share key, expires 2027-01-01) via `Cesium.ITwinData`, with five camera views (Birdseye, Station, Platform, Atrium, Roof). | `itwin-demo.js`, `itwin-demo-styles.css`, `core.js` `loadITwinModel()` |
-| Rhino plugin | geoBIM.app for Rhino (repo `geobim-rhino`, Rhino 8): `GeoBIMUpload` writes IFC 4 from the selected objects (one element per object, colours, `Pset_Rhino`, user text, IFC class from user text `IfcClass` or a layer named like `IfcWall`; georeferenced from map coordinates → `IfcMapConversion`, else the EarthAnchorPoint → `IfcSite` RefLatitude/RefLongitude + TrueNorth), uploads it with a plugin token, follows the conversion and opens `?model=<slug>`; the next upload of the same document replaces the model. Tokens: Account panel → Rhino plugin (create, copy once, revoke); accepted only by upload, job status and `plugin-whoami.php`. | `plugin-tokens.js`, `model-link.js`, `api/plugin-tokens.php`, `api/_plugin_tokens.php`, `api/plugin-whoami.php`, `api/pointcloud-upload.php` |
 | Your iModels (Preview) | Sign in with a Bentley account (OAuth2 + PKCE), pick an iTwin and an iModel (or enter an iModel ID) and load it as an asset; a missing mesh export is started and polled until it is complete. Element edges and 2D outlines of the export are hidden. | `itwin-models.js`, `itwin-auth.js`, `itwin-display.js` |
-| Upload by Drag & Drop | Drop an IFC, GLB or point cloud file on the viewer or the upload area; choice of height reference for IFC. Owner only. | `pointcloud-upload.js`, `ui-assets-section.js` |
+| Upload by Drag & Drop | Drop an IFC, GLB or point cloud file on the viewer or the upload area; choice of height reference for IFC. A GLB is stored as is (no conversion) at Lon/Lat or the view centre; the API also takes a height above sea level (converted with the viewer's geoid) and `replace=<id>`. Owner and members. | `pointcloud-upload.js`, `ui-assets-section.js`, `api/pointcloud-upload.php`, `api/_geoid.php` |
+| Member Model Areas | Invited accounts (server file `/etc/geobim/members.json`, optionally bound to a Firebase uid) get their own area `model/users/<area>/`: upload IFC, GLB and point clouds, place, delete and share only their own models, quota per member (default 10 GB). The owner sees all member models with a name prefix. | `owner-session.js`, `ui-assets-section.js`, `api/_members.php`, `api/_owner_auth.php` |
+| GLB Materials | A GLB with its own material (texture, metallic, or a colour other than the exporters' neutral grey) keeps it and reflects the static KTX2 HDRI; GLBs without one get the procedural concrete shader as before ("PBR On/Off"). | `core.js`, `ibl.js` |
+| Rhino plugin | geoBIM.app for Rhino (repo `geobim-rhino`, Rhino 8): `GeoBIMUpload` writes IFC 4 from the selected objects (one element per object, colours, `Pset_Rhino`, user text, IFC class from user text `IfcClass` or a layer named like `IfcWall`; georeferenced from map coordinates → `IfcMapConversion`, else the EarthAnchorPoint → `IfcSite` RefLatitude/RefLongitude + TrueNorth), uploads it with a plugin token, follows the conversion and opens `?model=<slug>`; the place search outside Switzerland can be switched off without a plugin update via `plugin/rhino.json`; the next upload of the same document replaces the model. Tokens: Account panel → Rhino plugin (create, copy once, revoke); accepted only by upload, job status and `plugin-whoami.php`. | `plugin-tokens.js`, `model-link.js`, `api/plugin-tokens.php`, `api/_plugin_tokens.php`, `api/plugin-whoami.php`, `api/pointcloud-upload.php` |
 | Point Cloud Upload | LAS/LAZ/E57/PLY up to 3 GB with progress bar; georeferenced LAS/LAZ land in place (CRS from header or UTM heuristic, GCG2016 geoid). Owner only. | `pointcloud-upload.js`, `api/pointcloud-upload.php`, `scripts/convert_pointcloud.py` |
 | Asset Visibility Toggle | Show/hide individual loaded assets. | `core.js`, `ui.js` |
 | Asset Opacity Control | Adjust transparency per asset (0–1 slider). | `core.js`, `ui.js` |
@@ -232,7 +234,7 @@
 | Time Animation | Animate sun position with adjustable speed multiplier. | `lighting.js` |
 | Shadow Quality | Soft shadows, normal offset; max distance (500–2000 m), map size (2048/4096) and bias per preset — Dynamic Lighting keeps the preset's values. | `lighting.js`, `core.js` |
 | Shadow Intensity | Adjustable darkness (0–1). Default 0.4. | `lighting.js` |
-| Sun Intensity | Adjustable brightness. 0.75 default, 0.85 with dynamic lighting. Prevents overexposure on white BIM surfaces. | `core.js` |
+| Sun Intensity | Adjustable brightness, 1.0 default (also with dynamic lighting); PBR Neutral tone mapping prevents overexposure on white BIM surfaces. | `core.js`, `lighting.js` |
 | IBL (Dynamic) | Reflections and diffuse light from the CesiumJS environmentMapManager (sky and atmosphere around the model), both follow sun position and time of day. Sun at intensity 1.0. | `ibl.js`, `core.js` |
 | IBL (Static) | Pre-baked KTX2 cubemap (Kiara 6 Afternoon) for consistent outdoor lighting. | `ibl.js` |
 | IBL Diffuse/Specular | Independent sliders for diffuse and specular IBL contribution (1.0 default each). IBL off = sun light only. | `ibl.js` |
@@ -343,6 +345,7 @@ the credit is rendered. Links must remain active and clickable per the license.
 | Classic Sidebar | Collapsible sidebar with sections and a bottom toolbar (Measure & Clip, Visibility, Lighting, Walk, Transform, Screenshot, Help); "Switch to classic sidebar" or `?ui=classic`, remembered per browser; "New interface" switches back. WEA shadow, Bridge Inspector and StageTwin stay classic. | `ui.js`, `ui-*-section.js`, `panels-ui-loader.js` |
 | Toggle with M | Hides / shows the rail and panels (classic: the sidebar). | `panels-ui.js`, `ui.js` |
 | Per-Asset Controls | Loaded list per model: fly to, show/hide, remove, sequencing / 4D, section tool, details with opacity and z-offset. | `ui.js`, `ui-helpers-modern.js` |
+| Credits | Cesium credits (ion logo, data sources, "Data attribution") compact and half-transparent at the bottom right, fully opaque on hover or focus; the ion logo stays in the main window (Cesium ion terms 2.2.3). | `credits-styles.css` |
 | Status Messages | Floating notifications (success/error/warning/loading) with auto-dismiss. | `core.js` |
 | Mode Indicators | Overlay text for active modes: Drawing, Hide, Comment, Isolate, Walk. | various |
 | Empty States | Placeholder messages when no assets, comments, or hidden features exist. | `ui-helpers-modern.js` |
@@ -518,6 +521,8 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `auth.js` | Demo mode authentication, Ion token management, Firestore init |
 | `auth-gate.js` | Guest start and the closable email/password sign-in dialog |
 | `owner-session.js` | Owner session cookie for `model/` |
+| `plugin-tokens.js` | Rhino plugin tokens in the Account panel (create, copy once, revoke) |
+| `model-link.js` | `?model=<folder>` link: loads a server model after sign-in and flies to it |
 | `guest-no-ion.js` | Guests without Cesium ion (open terrain, open base maps, Nominatim search) |
 | `core.js` | Viewer initialization, asset loading, performance presets, Google/OSM, globe controls |
 | `render-resolution.js` | Render resolution per performance preset (`devicePixelRatio`, HiDPI screens) |
@@ -635,4 +640,4 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 
 ---
 
-*Updated 2026-11-16 — v2.0.1*
+*Updated 2026-12-15 — v2.1.0*

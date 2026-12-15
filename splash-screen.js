@@ -17,7 +17,7 @@
 (function() {
 
   var STORAGE_KEY = 'geoBIM_splashShown';
-  var APP_VERSION = '2.0.1';
+  var APP_VERSION = '2.1.0';
 
   // Skip if already shown this session — auth gate will show directly
   // (storage may be blocked: then the splash simply shows on every load)
@@ -86,9 +86,9 @@
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F50D;</span><div><strong>IFC / Revit Filter</strong><span>Filter 40+ IFC classes and Revit categories (EN/DE), unlisted types via &quot;Other&quot;</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F4CF;</span><div><strong>Measurement Tools</strong><span>Distance, area and height measurements</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x2702;&#xFE0F;</span><div><strong>Clipping Planes</strong><span>Draw polygons to clip buildings and terrain</span></div></div>' +
-            '<div class="splash-feature-item"><span class="splash-feature-icon">&#x26F0;&#xFE0F;</span><div><strong>Site Analysis</strong><span>Contours, slope, aspect, cut &amp; fill and elevation profiles</span></div></div>' +
+            '<div class="splash-feature-item"><span class="splash-feature-icon">&#x26F0;&#xFE0F;</span><div><strong>Site Analysis</strong><span>Contours, slope, aspect, cut &amp; fill, elevation profiles and LandXML export</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F4AC;</span><div><strong>3D Annotations</strong><span>Place comments with categories, priorities and inspection data</span></div></div>' +
-            '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F5FA;&#xFE0F;</span><div><strong>Layer Manager</strong><span>Basemaps, terrain, imagery overlays, WMS/WMTS/WFS</span></div></div>' +
+            '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F5FA;&#xFE0F;</span><div><strong>Layer Manager</strong><span>Basemaps incl. a Terrain (DGM) map with contours and UTM grid, terrain, imagery overlays, WMS/WMTS/WFS</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F4E1;</span><div><strong>IoT / SensorThings</strong><span>Live sensor data via OGC SensorThings API + MQTT</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x2600;&#xFE0F;</span><div><strong>Advanced Lighting</strong><span>Sun simulation, shadows, IBL, tone mapping</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F4F7;</span><div><strong>Saved Views</strong><span>Save and restore camera positions, with optional smooth fly-to transition</span></div></div>' +
@@ -101,7 +101,9 @@
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F511;</span><div><strong>Cesium Ion Connect</strong><span>Link your own Ion account to load private assets</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon">&#x1F3AC;</span><div><strong>Post-Processing Effects</strong><span>Bloom, lens flare, vignette, color grading, Cinematic preset</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon"><i data-lucide="route"></i></span><div><strong>Alignment Section &amp; Cross-Section</strong><span>Cut along IfcAlignment axes by station, with a live 2D cross-section profile (self-hosted IFC models)</span></div></div>' +
-            '<div class="splash-feature-item"><span class="splash-feature-icon"><i data-lucide="file-up"></i></span><div><strong>IFC to 3D Tiles Upload</strong><span>Own IFC tiler with georeferencing (EPSG, &plusmn;0.00 height) and all property sets, no Cesium Ion needed (owner)</span></div></div>' +
+            '<div class="splash-feature-item"><span class="splash-feature-icon"><i data-lucide="file-up"></i></span><div><strong>IFC to 3D Tiles Upload</strong><span>Own IFC tiler with georeferencing (EPSG, &plusmn;0.00 height) and all property sets, no Cesium Ion needed; GLBs keep their own materials (owner and members)</span></div></div>' +
+            '<div class="splash-feature-item"><span class="splash-feature-icon"><i data-lucide="box"></i></span><div><strong>Rhino Plugin</strong><span>Upload from Rhino 8 straight into the viewer (geoBIM.app for Rhino)</span></div></div>' +
+            '<div class="splash-feature-item"><span class="splash-feature-icon"><i data-lucide="users"></i></span><div><strong>Member Areas</strong><span>Invited users upload, place and share their own models</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon"><i data-lucide="layers"></i></span><div><strong>OGC Service Presets</strong><span>59 verified WMS/WMTS/WFS services (Germany, Netherlands, Norway, international) in one click</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon"><i data-lucide="calendar-range"></i></span><div><strong>StageTwin</strong><span>Shareable 4D construction-stage view without login (/stage-twin)</span></div></div>' +
             '<div class="splash-feature-item"><span class="splash-feature-icon"><i data-lucide="clapperboard"></i></span><div><strong>Scenes</strong><span>Save camera, models, terrain, base map and sun; same scene format as the desktop app</span></div></div>' +

@@ -37,7 +37,7 @@ Part of a small family: the **geoBIM.app** web viewer (this repo), [ifc.geoBIM.a
 
 **Models & data**
 - Self-hosted 3D Tiles and GLB models, Cesium ion assets (own account via OAuth), Bentley iTwin iModels, ArcGIS I3S scene layers
-- IFC, GLB and point cloud upload (up to 3 GB; IFC and point clouds are tiled on the server); move, rotate and save the position of any model
+- IFC, GLB and point cloud upload (up to 3 GB; IFC and point clouds are tiled on the server, GLBs keep their own materials); move, rotate and save the position of any model
 - GIS files by drag & drop (GeoJSON, Shapefile, KML/KMZ, GPX, FlatGeobuf) with CRS from the file
 - Gaussian splats as native 3D Tiles (`KHR_gaussian_splatting`)
 - Rhino plugin (repo `geobim-rhino`, Rhino 8): upload the selection as IFC 4 or GLB with a plugin token (Account → Rhino plugin); a re-upload replaces the model under the same link
@@ -57,13 +57,14 @@ Part of a small family: the **geoBIM.app** web viewer (this repo), [ifc.geoBIM.a
 
 **Collaborate**
 - Scenes: save camera, models, terrain, base map and sun — compatible with geoBIM Desktop's `SavedScenes.json`; demo scenes for everyone
-- Share a scene with a link: customers open it without an account, navigate, measure and comment; their comments appear live in your viewer
+- Share a scene with a link: you pick which models it carries; customers open it without an account, navigate, measure and comment; their comments appear live in your viewer
+- Members: invited users get a model area of their own (upload, place, share)
 - 3D annotations with categories and inspection data, BCF 2.1 export, saved views, screenshots
 
 **Navigate & present**
 - Panel UI with icon rail (default) or classic sidebar; works on phones
 - Walk Mode (first person: WASD, mouse, gamepad, collision), Third-Person mode with a character, VR with WebXR (Meta Quest)
-- Image-based lighting, HBAO, post-processing, Eye Dome Lighting for point clouds, performance presets
+- Image-based lighting, HBAO, post-processing, Eye Dome Lighting for point clouds, performance presets (render resolution follows the screen's pixel density; desktops start in Balanced)
 
 **Live data**
 - OGC SensorThings API (FROST-Server, MQTT) for structural health monitoring, Pegelonline water levels
