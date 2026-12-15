@@ -111,6 +111,7 @@ cp config.example.js config.js     # fill in your Firebase web config
   after signing in with the owner account.
 - **Not available locally:** uploads and their conversion, the owner session cookie. Test those on a server.
 - **Checks before every commit** (Git Bash, UTF-8 locale): `LC_ALL=C.UTF-8 bash qa-check.sh` — must report 0 errors.
+  The load-order check (section 13, `tools/depcheck.js`) needs its parser once: `cd tools && npm ci`.
 
 ## Self-hosting and forks
 

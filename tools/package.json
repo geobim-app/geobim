@@ -1,0 +1,9 @@
+{
+  "name": "geobim-tools",
+  "private": true,
+  "description": "Development tools for qa-check.sh (not deployed: /tools/ is blocked in .htaccess)",
+  "license": "MPL-2.0",
+  "devDependencies": {
+    "acorn": "8.19.2"
+  }
+}
