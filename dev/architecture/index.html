@@ -267,8 +267,8 @@ footer{border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
   <ol class="steps">
     <li><i>1</i><div><h3>Lokal ändern</h3>Neues Feature als eigenes Modul, in <code>index.html</code> mit <code>?v=JJJJMMTT</code> einbinden, <code>CHANGELOG.md</code> ergänzen.</div></li>
     <li><i>2</i><div><h3>QA</h3><code>bash qa-check.sh</code> muss 0 Errors zeigen.</div></li>
-    <li><i>3</i><div><h3>staging</h3><code>git push --force-with-lease origin HEAD:staging</code> und auf beta.geobim.app prüfen. Trägt staging Arbeit, die noch nicht auf main ist, vorher auf <code>origin/staging</code> mergen.</div></li>
-    <li><i>4</i><div><h3>main</h3><code>git push origin HEAD:main</code> geht live auf viewer.geobim.app. <code>main</code> nur vorwärts, nie force-pushen<span id="fpguard"></span>.</div></li>
+    <li><i>3</i><div><h3>staging</h3>Branch auf <code>origin/staging</code> mergen, <code>git push origin HEAD:staging</code> und auf beta.geobim.app prüfen. staging trägt meist mehrere Branches, die noch nicht auf main sind: nie staging auf den eigenen Branch setzen.</div></li>
+    <li><i>4</i><div><h3>main</h3>Nach der Freigabe auf beta den Branch selbst: <code>git push origin HEAD:main</code> geht live auf viewer.geobim.app. <code>main</code> nur vorwärts, nie force-pushen<span id="fpguard"></span>.</div></li>
   </ol>
 </div>
 </section>
