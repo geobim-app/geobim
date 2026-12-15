@@ -69,7 +69,8 @@ window.BimViewer = {
 ### Allgemein
 - **Kein Framework:** Vanilla JS + HTML + CSS (kein React/Vue/Bundler)
 - **Module Pattern:** Jedes Modul erweitert `BimViewer` — NICHT bestehende Module ändern
-- **Neue Features:** Separates Modul (`feature-name.js`), in `index.html` einbinden
+- **Neue Features:** Separates Modul (`feature-name.js`), in `index.html` einbinden —
+  mit `?v=JJJJMMTT` (Cache-Busting; bei jeder Änderung der Datei neu setzen, `qa-check.sh` Sektion 12 prüft, dass er da ist)
 - **Kein Build-Prozess:** Push auf `staging`/`main` = Deployment (GitHub Action, siehe Deployment)
 
 ### CSS

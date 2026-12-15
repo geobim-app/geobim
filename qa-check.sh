@@ -36,8 +36,9 @@ echo -e "${CYAN}╚════════════════════�
 section "1. FILE INTEGRITY"
 # ============================================================
 
-# Check all JS files referenced in index.html exist (skip commented-out lines)
-for f in $(grep -v '<!--' index.html | grep -oP 'src="([^"]+\.js)"' | sed 's/src="//;s/"//'); do
+# Check all JS files referenced in index.html exist (skip commented-out lines;
+# the ?v= cache-busting query is not part of the file name)
+for f in $(grep -v '<!--' index.html | grep -oP 'src="\K[^"?]+\.js(?=[?"])'); do
   if [[ "$f" == http* ]]; then continue; fi
   if [ -f "$f" ]; then
     pass "$f exists"
@@ -47,7 +48,7 @@ for f in $(grep -v '<!--' index.html | grep -oP 'src="([^"]+\.js)"' | sed 's/src
 done
 
 # Check all CSS files referenced in index.html exist
-for f in $(grep -oP 'href="([^"]+\.css)"' index.html | sed 's/href="//;s/"//'); do
+for f in $(grep -oP 'href="\K[^"?]+\.css(?=[?"])' index.html); do
   if [[ "$f" == http* ]]; then continue; fi
   if [ -f "$f" ]; then
     pass "$f exists"
@@ -303,6 +304,26 @@ if grep -qi "Walk Mode\|Walk.mode\|first.person" splash-screen.js 2>/dev/null; t
   pass "Splash screen lists Walk Mode"
 else
   warn "Splash screen missing Walk Mode feature"
+fi
+
+# ============================================================
+section "12. CACHE BUSTING"
+# ============================================================
+
+# Every local script and stylesheet in index.html needs ?v=… (scheme
+# ?v=YYYYMMDD), or browsers keep the cached file after a deploy
+LOCAL_REFS=$(grep -v '<!--' index.html | grep -oE '<(script|link)[^>]*>' \
+  | grep -E '^<script|rel="stylesheet"' \
+  | grep -oE '(src|href)="[^"]+"' | sed -E 's/^(src|href)="//; s/"$//' \
+  | grep -vE '^(https?:)?//' || true)
+LOCAL_COUNT=$(printf '%s\n' "$LOCAL_REFS" | grep -c . || true)
+UNVERSIONED=$(printf '%s\n' "$LOCAL_REFS" | grep . | grep -vE '\?(.*&)?v=[^&]+' || true)
+if [ -z "$UNVERSIONED" ]; then
+  pass "All $LOCAL_COUNT local scripts and stylesheets in index.html carry ?v="
+else
+  for f in $UNVERSIONED; do
+    fail "$f in index.html without ?v= (cache busting, e.g. ?v=$(date +%Y%m%d))"
+  done
 fi
 
 # ============================================================
