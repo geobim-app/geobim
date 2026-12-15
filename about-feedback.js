@@ -18,7 +18,7 @@
   console.log('Loading About & Feedback Module v1.0...');
 
   const FEEDBACK_COLLECTION = 'feedback';
-  const APP_VERSION = '2.0.1';
+  const APP_VERSION = '2.1.0';
 
   // =====================================
   // ABOUT DIALOG
@@ -127,7 +127,7 @@
                 <span class="about-feature-icon">⛰️</span>
                 <div>
                   <strong>Site Analysis</strong>
-                  <span>Contours, slope, aspect, cut &amp; fill and elevation profiles</span>
+                  <span>Contours, slope, aspect, cut &amp; fill, elevation profiles and LandXML export</span>
                 </div>
               </div>
               <div class="about-feature-item">
@@ -141,7 +141,7 @@
                 <span class="about-feature-icon">🗺️</span>
                 <div>
                   <strong>Layer Manager</strong>
-                  <span>Basemaps, terrain, imagery overlays, WMS/WMTS/WFS services</span>
+                  <span>Basemaps incl. a Terrain (DGM) map with contours and UTM grid, terrain, imagery overlays, WMS/WMTS/WFS services</span>
                 </div>
               </div>
               <div class="about-feature-item">
@@ -232,7 +232,21 @@
                 <span class="about-feature-icon"><i data-lucide="file-up"></i></span>
                 <div>
                   <strong>IFC to 3D Tiles Upload</strong>
-                  <span>Own IFC tiler with georeferencing (EPSG, &plusmn;0.00 height) and all property sets, no Cesium Ion needed (owner)</span>
+                  <span>Own IFC tiler with georeferencing (EPSG, &plusmn;0.00 height) and all property sets, no Cesium Ion needed; GLBs keep their own materials (owner and members)</span>
+                </div>
+              </div>
+              <div class="about-feature-item">
+                <span class="about-feature-icon"><i data-lucide="box"></i></span>
+                <div>
+                  <strong>Rhino Plugin</strong>
+                  <span>Upload from Rhino 8 straight into the viewer (geoBIM.app for Rhino)</span>
+                </div>
+              </div>
+              <div class="about-feature-item">
+                <span class="about-feature-icon"><i data-lucide="users"></i></span>
+                <div>
+                  <strong>Member Areas</strong>
+                  <span>Invited users upload, place and share their own models</span>
                 </div>
               </div>
               <div class="about-feature-item">
