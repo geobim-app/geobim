@@ -112,6 +112,10 @@ window.BimViewer = {
 bash qa-check.sh
 ```
 Muss **0 Errors** zeigen. Warnings prüfen, bekannte akzeptieren.
+Sektion 13 (Ladereihenfolge, `tools/depcheck.js`) braucht einmalig `cd tools && npm ci`,
+sonst meldet sie „skipped“. Ihre Warnings sind neu und nicht als bekannt zu akzeptieren:
+ein Modul liest beim Laden etwas, das erst ein späteres `<script>` definiert.
+Gewollte Fälle (Modul wartet und versucht es erneut) in `ALLOW` in `tools/depcheck.js` eintragen.
 
 ### Vor jedem Release:
 1. `QA-CHECKLIST.md` durchgehen (inkl. Sektion 22 „Release Documentation“)

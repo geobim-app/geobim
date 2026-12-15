@@ -327,6 +327,26 @@ else
 fi
 
 # ============================================================
+section "13. LOAD ORDER"
+# ============================================================
+
+# A module must not read, while loading, something that a later <script> in
+# index.html defines (tools/depcheck.js, needs acorn: cd tools && npm ci)
+if command -v node &>/dev/null; then
+  DEPCHECK_OUT=$(node tools/depcheck.js 2>&1) && DEPCHECK_RC=0 || DEPCHECK_RC=$?
+  while IFS= read -r line; do
+    case "$line" in
+      "WARN "*) warn "${line#WARN }" ;;
+      "OK "*) [ "$DEPCHECK_RC" -eq 0 ] && pass "Load order: ${line#OK }" ;;
+      "SKIP "*) warn "Load order check skipped: ${line#SKIP }" ;;
+      "ERROR "*) warn "Load order check: ${line#ERROR }" ;;
+    esac
+  done <<< "$DEPCHECK_OUT"
+else
+  warn "Node.js not installed — skipping load order check"
+fi
+
+# ============================================================
 # SUMMARY
 # ============================================================
 
