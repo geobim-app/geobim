@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-15",
- "commit": "eeb9126",
+ "commit": "43870e0",
  "commitDate": "2026-12-15",
- "branch": "feat/architecture-page",
- "dirty": false,
+ "branch": "main",
+ "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 0,
+ "unreleased": 2,
  "cesium": "1.147",
  "counts": {
   "scripts": 113,
@@ -1123,6 +1123,15 @@
     "itwin-demo.js",
     "firstperson.js",
     "thirdperson.js"
+   ]
+  },
+  {
+   "id": "unreleased",
+   "title": "2 Einträge unter „Unreleased“ seit 2.1.0",
+   "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
+   "items": [
+    "Architekturseite aus dem Repo",
+    "`.claude/` nicht mehr ausgeliefert"
    ]
   }
  ]
