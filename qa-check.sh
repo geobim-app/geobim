@@ -347,6 +347,32 @@ else
 fi
 
 # ============================================================
+section "14. ARCHITECTURE PAGE"
+# ============================================================
+
+# dev/architecture/data.json (the architecture page) must match the structure
+# of the repo: scripts and their order, groups, endpoints, versions. Only a
+# warning, the page is refreshed with /architektur-seite
+if [ ! -f dev/architecture/build.mjs ]; then
+  warn "Architekturseite: dev/architecture/build.mjs fehlt"
+elif command -v node &>/dev/null; then
+  ARCH_OUT=$(node dev/architecture/build.mjs --check 2>&1) && ARCH_RC=0 || ARCH_RC=$?
+  if [ "$ARCH_RC" -eq 0 ]; then
+    pass "${ARCH_OUT#OK }"
+  else
+    while IFS= read -r line; do
+      case "$line" in
+        "STALE "*) warn "Architekturseite veraltet: /architektur-seite ausführen (${line#STALE })" ;;
+        "ERROR "*) warn "Architekturseite: ${line#ERROR }" ;;
+        *) [ -n "$line" ] && warn "Architekturseite: $line" ;;
+      esac
+    done <<< "$ARCH_OUT"
+  fi
+else
+  warn "Node.js not installed — skipping architecture page check"
+fi
+
+# ============================================================
 # SUMMARY
 # ============================================================
 

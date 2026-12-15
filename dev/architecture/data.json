@@ -1,0 +1,1185 @@
+{
+ "generated": "2026-12-15",
+ "commit": "bb4915b",
+ "commitDate": "2026-12-15",
+ "branch": "staging-next",
+ "dirty": true,
+ "version": "2.1.0",
+ "versionDate": "2026-12-15",
+ "unreleased": 18,
+ "cesium": "1.148.1",
+ "counts": {
+  "scripts": 117,
+  "local": 110,
+  "cdn": 7,
+  "loaderScripts": 9,
+  "jsFiles": 122,
+  "jsLines": 55524,
+  "endpoints": 19,
+  "apiHelpers": 7,
+  "css": 46,
+  "stylesheets": 39
+ },
+ "groups": [
+  {
+   "id": 0,
+   "name": "Konfiguration & Libs",
+   "color": "#5b6b80",
+   "count": 7,
+   "from": 1,
+   "to": 7,
+   "files": [
+    "config.js",
+    "Cesium.js",
+    "firebase-app-compat.js",
+    "firebase-auth-compat.js",
+    "firebase-firestore-compat.js",
+    "lucide.min.js",
+    "panels-ui-loader.js"
+   ]
+  },
+  {
+   "id": 1,
+   "name": "Demo-Modi & Splash",
+   "color": "#7f8ea3",
+   "count": 6,
+   "from": 8,
+   "to": 13,
+   "files": [
+    "demo.js",
+    "wea-demo.js",
+    "bridge-inspector.js",
+    "stage-twin.js",
+    "share-view.js",
+    "splash-screen.js"
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Anmeldung",
+   "color": "#a3b1c4",
+   "count": 3,
+   "from": 14,
+   "to": 16,
+   "files": [
+    "ion-auth.js",
+    "auth.js",
+    "auth-gate.js"
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Kern",
+   "color": "#2ECFB0",
+   "count": 13,
+   "from": 17,
+   "to": 29,
+   "files": [
+    "core.js",
+    "render-resolution.js",
+    "clipping-planes-guard.js",
+    "features.js",
+    "hideFeatures.js",
+    "model-scope.js",
+    "comments.js",
+    "inspection.js",
+    "inspection-report.js",
+    "geoid_terrain.js",
+    "pointcloud.js",
+    "pointcloud-upload.js",
+    "pointcloud-autocolor.js"
+   ]
+  },
+  {
+   "id": 4,
+   "name": "Section-Inhalte",
+   "color": "#25A98F",
+   "count": 16,
+   "from": 30,
+   "to": 45,
+   "files": [
+    "ui-pointcloud-section.js",
+    "ui-splat-section.js",
+    "ui-about-section.js",
+    "ui-lighting-section.js",
+    "ui-settings-section.js",
+    "ui-comments-section.js",
+    "ui-visibility-section.js",
+    "ui-ifc-section.js",
+    "ui-revit-section.js",
+    "ui-assets-section.js",
+    "ui-drawing-section.js",
+    "ui-views-section.js",
+    "ui-scenes-section.js",
+    "ui-split-section.js",
+    "ui-site-section.js",
+    "ui-layer-section.js"
+   ]
+  },
+  {
+   "id": 5,
+   "name": "Geo, Messen, Clipping",
+   "color": "#1f8a76",
+   "count": 7,
+   "from": 46,
+   "to": 52,
+   "files": [
+    "geoid.js",
+    "projected-coords.js",
+    "measurement.js",
+    "measurement-store.js",
+    "clipping.js",
+    "touch-draw.js",
+    "z-offset.js"
+   ]
+  },
+  {
+   "id": 6,
+   "name": "Karten & Gelände",
+   "color": "#5fe0c6",
+   "count": 8,
+   "from": 53,
+   "to": 60,
+   "files": [
+    "layerManager.js",
+    "mapterhorn-terrain.js",
+    "swissbuildings3d.js",
+    "arcgis.js",
+    "terrain-style.js",
+    "open-basemaps.js",
+    "gis-files.js",
+    "gis-track-player.js"
+   ]
+  },
+  {
+   "id": 7,
+   "name": "Licht",
+   "color": "#8fd3c4",
+   "count": 5,
+   "from": 61,
+   "to": 65,
+   "files": [
+    "lighting.js",
+    "ibl.js",
+    "postfx.js",
+    "atmosphere.js",
+    "ui-lighting-standalone.js"
+   ]
+  },
+  {
+   "id": 8,
+   "name": "UI, Analyse, Schnitte",
+   "color": "#b9efe3",
+   "count": 10,
+   "from": 66,
+   "to": 75,
+   "files": [
+    "ui.js",
+    "split-compare.js",
+    "guest-no-ion.js",
+    "ui-clipping-extension.js",
+    "clipping-pit.js",
+    "site-analysis.js",
+    "ui-z-offset-extension.js",
+    "clipping-planes.js",
+    "alignment-section.js",
+    "section-profile.js"
+   ]
+  },
+  {
+   "id": 9,
+   "name": "Konto, Platzierung, 4D, Szenen & Teilen",
+   "color": "#3fb8a0",
+   "count": 19,
+   "from": 76,
+   "to": 94,
+   "files": [
+    "account-ui.js",
+    "ion-layer-assets.js",
+    "owner-session.js",
+    "plugin-tokens.js",
+    "placement-save.js",
+    "sequencing.js",
+    "construction-schedule.js",
+    "glb-gizmo.js",
+    "scenes.js",
+    "site-analysis-scenes.js",
+    "scenes-store.js",
+    "scenes-share.js",
+    "share-comments-host.js",
+    "demo-scenes.js",
+    "model-link.js",
+    "view-flights.js",
+    "wea-shadow.js",
+    "wea-live-wind.js",
+    "wea-scene.js"
+   ]
+  },
+  {
+   "id": 10,
+   "name": "Splats & iTwin",
+   "color": "#7f8ea3",
+   "count": 7,
+   "from": 95,
+   "to": 101,
+   "files": [
+    "splat.js",
+    "splat-ui.js",
+    "splat-gizmo.js",
+    "itwin-demo.js",
+    "itwin-auth.js",
+    "itwin-models.js",
+    "itwin-display.js"
+   ]
+  },
+  {
+   "id": 11,
+   "name": "Navigation",
+   "color": "#5b6b80",
+   "count": 3,
+   "from": 102,
+   "to": 104,
+   "files": [
+    "firstperson.js",
+    "thirdperson.js",
+    "sib.js"
+   ]
+  },
+  {
+   "id": 12,
+   "name": "Abschluss, Hilfe, Export, VR",
+   "color": "#a3b1c4",
+   "count": 9,
+   "from": 105,
+   "to": 113,
+   "files": [
+    "ui-helpers-modern.js",
+    "about-feedback.js",
+    "onboarding.js",
+    "jszip.min.js",
+    "bcf-export.js",
+    "screenshot.js",
+    "webxr.js",
+    "webxr-locomotion.js",
+    "webxr-settings.js"
+   ]
+  },
+  {
+   "id": 13,
+   "name": "Sensoren",
+   "color": "#cbd5e1",
+   "count": 4,
+   "from": 114,
+   "to": 117,
+   "files": [
+    "iot.js",
+    "mqtt.min.js",
+    "sensorthings.js",
+    "sensor-buttons.js"
+   ]
+  }
+ ],
+ "scripts": [
+  {
+   "file": "config.js",
+   "local": true,
+   "v": true,
+   "group": 0
+  },
+  {
+   "file": "Cesium.js",
+   "local": false,
+   "v": null,
+   "group": 0
+  },
+  {
+   "file": "firebase-app-compat.js",
+   "local": false,
+   "v": null,
+   "group": 0
+  },
+  {
+   "file": "firebase-auth-compat.js",
+   "local": false,
+   "v": null,
+   "group": 0
+  },
+  {
+   "file": "firebase-firestore-compat.js",
+   "local": false,
+   "v": null,
+   "group": 0
+  },
+  {
+   "file": "lucide.min.js",
+   "local": false,
+   "v": null,
+   "group": 0
+  },
+  {
+   "file": "panels-ui-loader.js",
+   "local": true,
+   "v": true,
+   "group": 0
+  },
+  {
+   "file": "demo.js",
+   "local": true,
+   "v": true,
+   "group": 1
+  },
+  {
+   "file": "wea-demo.js",
+   "local": true,
+   "v": true,
+   "group": 1
+  },
+  {
+   "file": "bridge-inspector.js",
+   "local": true,
+   "v": true,
+   "group": 1
+  },
+  {
+   "file": "stage-twin.js",
+   "local": true,
+   "v": true,
+   "group": 1
+  },
+  {
+   "file": "share-view.js",
+   "local": true,
+   "v": true,
+   "group": 1
+  },
+  {
+   "file": "splash-screen.js",
+   "local": true,
+   "v": true,
+   "group": 1
+  },
+  {
+   "file": "ion-auth.js",
+   "local": true,
+   "v": true,
+   "group": 2
+  },
+  {
+   "file": "auth.js",
+   "local": true,
+   "v": true,
+   "group": 2
+  },
+  {
+   "file": "auth-gate.js",
+   "local": true,
+   "v": true,
+   "group": 2
+  },
+  {
+   "file": "core.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "render-resolution.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "clipping-planes-guard.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "features.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "hideFeatures.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "model-scope.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "comments.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "inspection.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "inspection-report.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "geoid_terrain.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "pointcloud.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "pointcloud-upload.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "pointcloud-autocolor.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "ui-pointcloud-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-splat-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-about-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-lighting-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-settings-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-comments-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-visibility-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-ifc-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-revit-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-assets-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-drawing-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-views-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-scenes-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-split-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-site-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "ui-layer-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
+   "file": "geoid.js",
+   "local": true,
+   "v": true,
+   "group": 5
+  },
+  {
+   "file": "projected-coords.js",
+   "local": true,
+   "v": true,
+   "group": 5
+  },
+  {
+   "file": "measurement.js",
+   "local": true,
+   "v": true,
+   "group": 5
+  },
+  {
+   "file": "measurement-store.js",
+   "local": true,
+   "v": true,
+   "group": 5
+  },
+  {
+   "file": "clipping.js",
+   "local": true,
+   "v": true,
+   "group": 5
+  },
+  {
+   "file": "touch-draw.js",
+   "local": true,
+   "v": true,
+   "group": 5
+  },
+  {
+   "file": "z-offset.js",
+   "local": true,
+   "v": true,
+   "group": 5
+  },
+  {
+   "file": "layerManager.js",
+   "local": true,
+   "v": true,
+   "group": 6
+  },
+  {
+   "file": "mapterhorn-terrain.js",
+   "local": true,
+   "v": true,
+   "group": 6
+  },
+  {
+   "file": "swissbuildings3d.js",
+   "local": true,
+   "v": true,
+   "group": 6
+  },
+  {
+   "file": "arcgis.js",
+   "local": true,
+   "v": true,
+   "group": 6
+  },
+  {
+   "file": "terrain-style.js",
+   "local": true,
+   "v": true,
+   "group": 6
+  },
+  {
+   "file": "open-basemaps.js",
+   "local": true,
+   "v": true,
+   "group": 6
+  },
+  {
+   "file": "gis-files.js",
+   "local": true,
+   "v": true,
+   "group": 6
+  },
+  {
+   "file": "gis-track-player.js",
+   "local": true,
+   "v": true,
+   "group": 6
+  },
+  {
+   "file": "lighting.js",
+   "local": true,
+   "v": true,
+   "group": 7
+  },
+  {
+   "file": "ibl.js",
+   "local": true,
+   "v": true,
+   "group": 7
+  },
+  {
+   "file": "postfx.js",
+   "local": true,
+   "v": true,
+   "group": 7
+  },
+  {
+   "file": "atmosphere.js",
+   "local": true,
+   "v": true,
+   "group": 7
+  },
+  {
+   "file": "ui-lighting-standalone.js",
+   "local": true,
+   "v": true,
+   "group": 7
+  },
+  {
+   "file": "ui.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "split-compare.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "guest-no-ion.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "ui-clipping-extension.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "clipping-pit.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "site-analysis.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "ui-z-offset-extension.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "clipping-planes.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "alignment-section.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "section-profile.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "account-ui.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "ion-layer-assets.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "owner-session.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "plugin-tokens.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "placement-save.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "sequencing.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "construction-schedule.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "glb-gizmo.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "scenes.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "site-analysis-scenes.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "scenes-store.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "scenes-share.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "share-comments-host.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "demo-scenes.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "model-link.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "view-flights.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "wea-shadow.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "wea-live-wind.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "wea-scene.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "splat.js",
+   "local": true,
+   "v": true,
+   "group": 10
+  },
+  {
+   "file": "splat-ui.js",
+   "local": true,
+   "v": true,
+   "group": 10
+  },
+  {
+   "file": "splat-gizmo.js",
+   "local": true,
+   "v": true,
+   "group": 10
+  },
+  {
+   "file": "itwin-demo.js",
+   "local": true,
+   "v": true,
+   "group": 10
+  },
+  {
+   "file": "itwin-auth.js",
+   "local": true,
+   "v": true,
+   "group": 10
+  },
+  {
+   "file": "itwin-models.js",
+   "local": true,
+   "v": true,
+   "group": 10
+  },
+  {
+   "file": "itwin-display.js",
+   "local": true,
+   "v": true,
+   "group": 10
+  },
+  {
+   "file": "firstperson.js",
+   "local": true,
+   "v": true,
+   "group": 11
+  },
+  {
+   "file": "thirdperson.js",
+   "local": true,
+   "v": true,
+   "group": 11
+  },
+  {
+   "file": "sib.js",
+   "local": true,
+   "v": true,
+   "group": 11
+  },
+  {
+   "file": "ui-helpers-modern.js",
+   "local": true,
+   "v": true,
+   "group": 12
+  },
+  {
+   "file": "about-feedback.js",
+   "local": true,
+   "v": true,
+   "group": 12
+  },
+  {
+   "file": "onboarding.js",
+   "local": true,
+   "v": true,
+   "group": 12
+  },
+  {
+   "file": "jszip.min.js",
+   "local": false,
+   "v": null,
+   "group": 12
+  },
+  {
+   "file": "bcf-export.js",
+   "local": true,
+   "v": true,
+   "group": 12
+  },
+  {
+   "file": "screenshot.js",
+   "local": true,
+   "v": true,
+   "group": 12
+  },
+  {
+   "file": "webxr.js",
+   "local": true,
+   "v": true,
+   "group": 12
+  },
+  {
+   "file": "webxr-locomotion.js",
+   "local": true,
+   "v": true,
+   "group": 12
+  },
+  {
+   "file": "webxr-settings.js",
+   "local": true,
+   "v": true,
+   "group": 12
+  },
+  {
+   "file": "iot.js",
+   "local": true,
+   "v": true,
+   "group": 13
+  },
+  {
+   "file": "mqtt.min.js",
+   "local": false,
+   "v": null,
+   "group": 13
+  },
+  {
+   "file": "sensorthings.js",
+   "local": true,
+   "v": true,
+   "group": 13
+  },
+  {
+   "file": "sensor-buttons.js",
+   "local": true,
+   "v": true,
+   "group": 13
+  }
+ ],
+ "largest": [
+  {
+   "file": "site-analysis.js",
+   "lines": 3368,
+   "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
+  },
+  {
+   "file": "core.js",
+   "lines": 2833,
+   "purpose": "Viewer initialization, asset loading, performance presets, Google/OSM, globe controls"
+  },
+  {
+   "file": "layerManager.js",
+   "lines": 2045,
+   "purpose": "Basemap switching, terrain provider management"
+  },
+  {
+   "file": "comments.js",
+   "lines": 1796,
+   "purpose": "Point and area annotations with Firestore CRUD"
+  },
+  {
+   "file": "section-profile.js",
+   "lines": 1409,
+   "purpose": "Cross Section (2D)"
+  },
+  {
+   "file": "features.js",
+   "lines": 1398,
+   "purpose": "IFC/Revit filtering, element selection, property display, saved views, silhouette"
+  },
+  {
+   "file": "wea-shadow.js",
+   "lines": 1334,
+   "purpose": "Shadow Flicker Simulation"
+  },
+  {
+   "file": "sensorthings.js",
+   "lines": 1216,
+   "purpose": "OGC SensorThings API module — live MQTT monitoring, sparklines, damage detection"
+  },
+  {
+   "file": "panels-ui.js",
+   "lines": 1191,
+   "purpose": "Panel UI: icon rail, floating panels, phone layout, search bar, panel tour"
+  },
+  {
+   "file": "geoid_terrain.js",
+   "lines": 1115,
+   "purpose": "EGM2008 geoid as 3D terrain visualisation"
+  }
+ ],
+ "largestShare": 0.319,
+ "rules": [
+  {
+   "n": 1,
+   "text": "Nie bestehende Module umstrukturieren ohne explizite Anweisung",
+   "guard": false
+  },
+  {
+   "n": 2,
+   "text": "Nie `#6EECD8` verwenden — immer `var(--brand-teal)` / `#2ECFB0`",
+   "guard": true
+  },
+  {
+   "n": 3,
+   "text": "Nie Inline-Styles in HTML — CSS-Klassen erstellen",
+   "guard": true
+  },
+  {
+   "n": 4,
+   "text": "Nie Emojis als UI-Icons — Lucide SVG verwenden",
+   "guard": true
+  },
+  {
+   "n": 5,
+   "text": "Nie `scene.pick()` — immer `await scene.pickAsync()`",
+   "guard": true
+  },
+  {
+   "n": 6,
+   "text": "Nie committen ohne `bash qa-check.sh` (0 Errors)",
+   "guard": true
+  },
+  {
+   "n": 7,
+   "text": "Immer neue Features als separates Modul",
+   "guard": false
+  },
+  {
+   "n": 8,
+   "text": "Immer Design Tokens für Spacing/Radius/Shadows",
+   "guard": false
+  },
+  {
+   "n": 9,
+   "text": "Immer Keyboard-Handler mit BUTTON-Tag-Filter",
+   "guard": true
+  },
+  {
+   "n": 10,
+   "text": "Immer `CHANGELOG.md` bei jedem Commit aktualisieren",
+   "guard": true
+  },
+  {
+   "n": 11,
+   "text": "Nie Dateien direkt auf dem Server ändern — jede Änderung läuft lokal → Commit → Push (`staging`, dann `main`) → Deploy",
+   "guard": true
+  },
+  {
+   "n": 12,
+   "text": "Server-Sessions nur zum Lesen, Diagnostizieren und Administrieren — kein Code, kein Commit, kein Deploy am Repo vorbei",
+   "guard": true
+  }
+ ],
+ "guard": {
+  "version": "0.1.0",
+  "rules": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   9,
+   10,
+   11,
+   12
+  ],
+  "forcePushMain": true
+ },
+ "findings": [
+  {
+   "id": "module-reference",
+   "title": "35 von 110 lokalen Skripten fehlen in der Module Reference",
+   "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
+   "items": [
+    "demo.js",
+    "wea-demo.js",
+    "stage-twin.js",
+    "share-view.js",
+    "splash-screen.js",
+    "ion-auth.js",
+    "pointcloud-upload.js",
+    "ui-splat-section.js",
+    "ui-assets-section.js",
+    "ui-site-section.js",
+    "ui-layer-section.js",
+    "mapterhorn-terrain.js",
+    "swissbuildings3d.js",
+    "open-basemaps.js",
+    "postfx.js",
+    "split-compare.js",
+    "clipping-pit.js",
+    "alignment-section.js",
+    "section-profile.js",
+    "account-ui.js",
+    "placement-save.js",
+    "scenes.js",
+    "site-analysis-scenes.js",
+    "scenes-share.js",
+    "share-comments-host.js",
+    "demo-scenes.js",
+    "wea-shadow.js",
+    "wea-live-wind.js",
+    "wea-scene.js",
+    "splat.js",
+    "splat-ui.js",
+    "splat-gizmo.js",
+    "itwin-demo.js",
+    "firstperson.js",
+    "thirdperson.js"
+   ]
+  },
+  {
+   "id": "unreleased",
+   "title": "18 Einträge unter „Unreleased“ seit 2.1.0",
+   "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
+   "items": [
+    "Architekturseite aus dem Repo",
+    "swissBUILDINGS3D als 3D-Layer",
+    "Demo-Szene „Wind Turbine“ mit WEA-Schattenanalyse",
+    "Wind-Szene: Live-Wind und Leistungsanzeige",
+    "Datenschutzerklärung für den Viewer",
+    "Punktwolken-Preset „Scan vs. Model“",
+    "Grading: Terrassen",
+    "Grading: Planum mit Gefälle",
+    "CesiumJS 1.147 → 1.148.1",
+    "Sensor-Buttons nur, wo sie passen",
+    "Guided Tour überarbeitet",
+    "Tour-Inhalt der Panel-UI",
+    "Tour aus About & help starten",
+    "Maus-Belegung in Tour, Splash Screen und About",
+    "Beleuchtung tauscht das Gelände nicht mehr",
+    "WEA-Panel lässt sich zuklappen",
+    "WEA „Buildings“ für Gäste",
+    "Punktwolken: EDL im Modus „Fixed Size“ und Schatten"
+   ]
+  }
+ ]
+}

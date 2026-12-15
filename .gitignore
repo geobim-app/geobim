@@ -8,6 +8,7 @@ Thumbs.db
 logo/
 .claude/*
 !.claude/settings.json
+!.claude/skills/
 backup/
 1076/
 docs/
