@@ -53,6 +53,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **WEA „Buildings“ für Gäste** (`wea-shadow.js`): Ohne Cesium ion scheiterten OSM Buildings und beide Kontext-Assets still, der Button zeigte trotzdem „Buildings loaded“. Gäste bekommen jetzt den Hinweis, dass die Gebäude eine Anmeldung brauchen.
 - **Punktwolken: EDL im Modus „Fixed Size“ und Schatten** (`pointcloud.js`, `lighting.js`, `core.js`, `index.html` `?v=`): Cesium führt Eye Dome Lighting nur aus, wenn `pointCloudShading.attenuation` an ist (im 1.148.1-Build nachgesehen); `applyPointCloudSettings` schaltete die Attenuation bei fester Punktgröße ab, EDL war dort und im Preset „Detail“ deshalb immer aus. Die Attenuation bleibt jetzt an; die Größe kommt bei „Fixed“ weiter aus `Cesium3DTileStyle.pointSize`, der im Shader Vorrang hat. Punktwolken werfen außerdem keine Schatten mehr: Die gescannten Farben enthalten Licht und Schatten schon, und Punkte in der Shadow Map hinterließen grobkörnige dunkle Flecken auf der Wolke und dem Boden. `applyLightingToTileset` und `enableTilesetLighting` lassen Punktwolken dafür aus. Geprüft: Licht an/aus/an, die Punktwolke bleibt ohne Schatten, das IFC hat weiter Schatten.
 
+### Security
+
+- **`.claude/` nicht mehr ausgeliefert** (`.htaccess`, `dev/router.php`): Die Dotfile-Sperre umfasst jetzt auch `.claude` (`RewriteRule (^|/)\.(git|svn|hg|env|claude)(/|$) - [F,L]`, im lokalen Router gleich). Seit der Skill `/architektur-seite` im Repo liegt, lieferte beta `/.claude/skills/architektur-seite/SKILL.md` und `/.claude/settings.json` mit 200 aus. Der Inhalt steht ohnehin im öffentlichen Repo, gehört aber nicht auf die Website. Lokal geprüft mit `php -S` und `dev/router.php`: `/.claude/settings.json`, `/.claude/skills/…/SKILL.md` und `/.git/config` → 403, `/index.html` → 200.
+
 ## [2.1.0] — 2026-12-15
 
 Members mit eigenem Modellbereich, Upload aus dem Rhino-Plugin, GLB-Upload mit eigenen Materialien, Basiskarte „Terrain (DGM)“, Bestandsgelände als LandXML, schärferes Rendering auf HiDPI-Bildschirmen und Start mit „Balanced“, Modellauswahl für Share-Links, zwei Sicherheitskorrekturen.

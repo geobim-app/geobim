@@ -6,8 +6,8 @@
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
-// Block VCS metadata and dotfiles (.htaccess: RewriteRule (^|/)\.(git|svn|hg|env)(/|$))
-if (preg_match('#(^|/)\.(git|svn|hg|env)(/|$)#', $path)) {
+// Block VCS metadata, Claude Code project files and dotfiles (.htaccess: RewriteRule (^|/)\.(git|svn|hg|env|claude)(/|$))
+if (preg_match('#(^|/)\.(git|svn|hg|env|claude)(/|$)#', $path)) {
     http_response_code(403);
     exit;
 }
