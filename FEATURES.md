@@ -620,7 +620,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | Feature | Description | Files |
 |---|---|---|
 | Guided Tour | Spotlight tour with Next/Back/Skip, arrow keys and Esc, localStorage persistence (see section 1). | `onboarding.js`, `onboarding-styles.css`, `panels-ui.js` |
-| QA Check Script | Automated pre-release checks, including version consistency and this file: every script in `index.html` must appear here and the footer must carry the CHANGELOG version. | `qa-check.sh` |
+| QA Check Script | Automated pre-release checks, including version consistency and this file: every script in `index.html` must appear here and the footer must carry the CHANGELOG version; every local script and stylesheet in `index.html` needs a `?v=` cache-busting parameter (section 12). | `qa-check.sh` |
 | QA Checklist | Manual browser test checklist, including the release documentation. | `QA-CHECKLIST.md` |
 
 ---

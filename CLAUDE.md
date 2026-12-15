@@ -10,9 +10,9 @@ Ingenieurbüros, Auftraggeber und die Öffentlichkeit.
 |--------|---------|
 | **Server** | Hetzner VPS (168.119.232.12), Apache, Let's Encrypt |
 | **Domain** | viewer.geobim.app (DNS via INWX); geobim.app ist die Firmen-Website (Repo `geobim-app/geobim-site`) und leitet alle Viewer-Pfade per 308 hierher |
-| **Auth/Backend** | Firebase (Authentication + Firestore + Storage) |
+| **Auth/Backend** | Firebase (Authentication + Firestore) |
 | **3D Tiles** | Cesium Ion |
-| **CesiumJS** | v1.148.1 (neueste, CDN) |
+| **CesiumJS** | v1.148.1 (CDN, Version in der Cesium-URL in `index.html`) |
 | **Frontend** | Vanilla JS — kein Framework, kein Bundler |
 | **GitHub** | https://github.com/geobim-app/geobim |
 
@@ -23,37 +23,34 @@ Ingenieurbüros, Auftraggeber und die Öffentlichkeit.
 Alle Module erweitern das globale `BimViewer`-Objekt. Ladereihenfolge in
 `index.html` ist kritisch.
 
-```
-index.html
-├── config.js              → Cesium Ion Token, Firebase Config (.gitignore!)
-├── core.js                → Viewer-Init, Asset-Mgmt, Performance-Presets, BimViewer-Objekt
-├── features.js            → IFC-Filtering, Element-Picking (pickAsync), InfoBox, Clipping
-├── hideFeatures.js        → Elemente per Click verstecken (H / Shift+H)
-├── comments.js            → 3D-Kommentare, Firestore, Annotations, BCF Export
-├── inspection.js          → Brückeninspektions-Erweiterung für Comments
-├── measurement.js         → Distanz/Fläche/Höhe (Cesium Ion Measurement SDK)
-├── measurement-store.js   → Persistenz für Messungen (Firestore)
-├── clipping.js            → Polygon/Rectangle Clipping
-├── clipping-planes.js     → Per-Asset Section Planes (X/Y/Z)
-├── z-offset.js            → Vertikaler Höhenversatz pro Asset
-├── layerManager.js        → Basemaps, WMS/WMTS/WFS, NRW LoD2
-├── lighting.js            → Dynamische Beleuchtung, Schatten, Tageszeiten
-├── ibl.js                 → Image-Based Lighting, Spherical Harmonics
-├── pbr-materials.js       → PBR CustomShader (Triplanar Mapping, prozedural)
-├── pointcloud.js          → Eye Dome Lighting, Punkt-Einstellungen
-├── glb-gizmo.js           → GLB-Modelle positionieren/rotieren per Drag
-├── wea-shadow.js          → Windenergieanlagen-Schattensimulation
-├── firstperson.js         → First-Person Navigation (WASD, Gamepad, Wall Collision)
-├── thirdperson.js         → Third-Person mit Cesium_Man Character
-├── sib.js                 → SIB Brückengenerator
-├── sensorthings.js        → FROST SensorThings API Live-Daten
-├── iot.js                 → IoT Sensor Widget
-├── ui.js                  → Sidebar + Bottom Toolbar (Lucide Icons)
-├── ui-helpers-modern.js   → Floating Panels (Assets, Comments, Hidden)
-├── about-feedback.js      → About-Dialog, Feedback, Guided Tour
-├── onboarding.js          → 6-Schritt Onboarding Tour
-└── bcf-export.js          → BCF 2.1 Export für Kommentare
-```
+Die Reihenfolge der `<script>`-Tags in `index.html` ist die einzige
+Abhängigkeitsangabe (kein Bundler, keine Imports). `index.html` lädt
+gut 100 lokale Skripte und 7 vom CDN (Stand Dez. 2026). Übersicht in Ladereihenfolge:
+
+| # | Gruppe | Wichtigste Dateien |
+|---|--------|--------------------|
+| 0 | `<head>`: Konfiguration & Libs | `config.js` (.gitignore!) → CDN: Cesium, Firebase compat (app, auth, firestore), Lucide → alle Stylesheets → `panels-ui-loader.js` (letztes im `<head>`, lädt `panels-ui.js` + 8 `panels-*.js` selbst nach) |
+| 1 | Demo-Modi & Splash (vor Auth) | `demo.js`, `wea-demo.js`, `bridge-inspector.js`, `stage-twin.js`, `share-view.js`, `splash-screen.js` |
+| 2 | Anmeldung | `ion-auth.js` (vor `auth.js`), `auth.js`, `auth-gate.js` |
+| 3 | Kern | `core.js` (definiert `window.BimViewer`), `render-resolution.js`, `clipping-planes-guard.js`, `features.js`, `hideFeatures.js`, `model-scope.js`, `comments.js`, `inspection.js`, `pointcloud*.js` |
+| 4 | Section-Inhalte | 16 × `ui-*-section.js` (Assets, Layers, Point Cloud, IFC, Revit, Views, Scenes, Split, Site, Settings …) — gemeinsam für Panel-UI und klassische Sidebar |
+| 5 | Geo, Messen, Clipping | `geoid.js`, `projected-coords.js`, `measurement.js`, `measurement-store.js`, `clipping.js`, `touch-draw.js`, `z-offset.js` |
+| 6 | Karten & Gelände | `layerManager.js`, `mapterhorn-terrain.js`, `arcgis.js`, `terrain-style.js`, `open-basemaps.js`, `gis-files.js`, `gis-track-player.js` |
+| 7 | Licht (vor `ui.js`) | `lighting.js` (zuerst), `ibl.js`, `postfx.js`, `atmosphere.js`, `ui-lighting-standalone.js` |
+| 8 | UI, Analyse, Schnitte | `ui.js`, `split-compare.js`, `guest-no-ion.js`, `ui-clipping-extension.js`, `clipping-pit.js`, `site-analysis.js`, `clipping-planes.js`, `alignment-section.js`, `section-profile.js` |
+| 9 | Konto, Platzierung, 4D, Szenen & Teilen | `account-ui.js`, `owner-session.js`, `plugin-tokens.js`, `placement-save.js`, `sequencing.js`, `construction-schedule.js`, `glb-gizmo.js`, `scenes.js`, `scenes-store.js`, `scenes-share.js`, `demo-scenes.js`, `model-link.js`, `view-flights.js`, `wea-shadow.js` |
+| 10 | Splats & iTwin | `splat.js`, `splat-ui.js`, `splat-gizmo.js`, `itwin-demo.js`, `itwin-auth.js`, `itwin-models.js`, `itwin-display.js` |
+| 11 | Navigation | `firstperson.js`, `thirdperson.js`, `sib.js` |
+| 12 | Abschluss, Hilfe, Export, VR | `ui-helpers-modern.js`, `about-feedback.js`, `onboarding.js`, JSZip (CDN) → `bcf-export.js`, `screenshot.js`, `webxr*.js` |
+| 13 | Sensoren | `iot.js`, MQTT.js (CDN) → `sensorthings.js` |
+
+Danach folgt ein Inline-`<script>` am Ende von `index.html`.
+
+- **Vollständige Liste mit Zweck jeder Datei:** FEATURES.md, „Module Reference“ und
+  Feature-Tabellen (`qa-check.sh` Sektion 11 prüft, dass jedes Skript aus `index.html`
+  dort beschrieben ist).
+- Neue Module an der Stelle einbinden, ab der alles da ist, was sie beim Laden brauchen.
+- `pbr-materials.js` liegt im Repo, wird aber von `index.html` nicht geladen.
 
 ### Zentrales BimViewer-Objekt
 
@@ -72,7 +69,8 @@ window.BimViewer = {
 ### Allgemein
 - **Kein Framework:** Vanilla JS + HTML + CSS (kein React/Vue/Bundler)
 - **Module Pattern:** Jedes Modul erweitert `BimViewer` — NICHT bestehende Module ändern
-- **Neue Features:** Separates Modul (`feature-name.js`), in `index.html` einbinden
+- **Neue Features:** Separates Modul (`feature-name.js`), in `index.html` einbinden —
+  mit `?v=JJJJMMTT` (Cache-Busting; bei jeder Änderung der Datei neu setzen, `qa-check.sh` Sektion 12 prüft, dass er da ist)
 - **Kein Build-Prozess:** Push auf `staging`/`main` = Deployment (GitHub Action, siehe Deployment)
 
 ### CSS
@@ -98,7 +96,7 @@ window.BimViewer = {
 - **IFC-Properties:** Immer keyword-basiert, case-insensitiv, sourcen-agnostisch
 
 ### Cesium
-- **Version:** 1.148.1 (neueste), CDN
+- **Version:** 1.148.1, CDN
 - **Tone Mapping:** PBR Neutral (`Cesium.Tonemapper.PBR_NEUTRAL`)
 - **AO:** HBAO (Horizon-Based, seit v1.124)
 - **Environment Maps:** `configureDynamicEnvMaps()` wird auf jedes Tileset angewandt
@@ -136,12 +134,24 @@ Muss **0 Errors** zeigen. Warnings prüfen, bekannte akzeptieren.
 
 ## UI-Architektur
 
-### Sidebar (links, 340px)
-Daten-/Browse-Tools: Assets, Layers, Point Cloud, Annotations, Inspection,
-IFC Filter, Revit Filter, Split View, Saved Views, Settings.
+### Panel-UI (Standard) und klassische Sidebar
+`panels-ui-loader.js` wählt die Oberfläche: Panel-UI ist Standard auf jedem Host,
+Share-Links bekommen immer die Panel-UI; `?ui=classic` / `?ui=panels` wird pro Browser
+gemerkt; WEA-Schatten, Bridge Inspector und StageTwin bleiben klassisch.
 
-### Bottom Toolbar (unten, zentriert)
-Action-Tools: Measure, Visibility, Lighting, Walk Mode, Help.
+- **Panel-UI:** Icon-Rail links mit schwebenden Panels (max. 340px breit), Account-Panel
+  oben, Suchleiste statt Cesium-Geocoder; ≤ 720px Bottom-Tab-Bar mit Bottom Sheets.
+  Dateien: `panels-ui.js`, `panels-*.js`, `panels-ui.css` — vom Loader nachgeladen, nicht
+  in `index.html`, Cache-Busting über `VERSION` im Loader.
+- **Klassische Sidebar (links, 340px):** dieselben Sections; die Panels verschieben die
+  Section-Inhalte aus `ui-*-section.js`, sie klonen sie nicht.
+- **Sections:** Assets, Layers, Point Cloud, Gaussian Splats, Model filter (IFC/Revit),
+  Visibility, Annotations, Inspection, Measure, Clip, Site Analysis, Split view,
+  Sun & time, Saved views, Scenes, Settings, About & help (Tabelle in FEATURES.md, Sektion 15).
+
+### Bottom Toolbar (nur klassische UI, unten, zentriert)
+Action-Tools: Measure & Clip, Visibility, Lighting, Walk (G), Transform (X),
+Screenshot (von `screenshot.js` ergänzt), Help.
 Buttons öffnen die entsprechende Section in der Sidebar.
 
 ### Floating Panels
@@ -154,7 +164,8 @@ Buttons öffnen die entsprechende Section in der Sidebar.
 - **V** → Third-Person (Cesium_Man GLB, Orbit Camera, `trackedEntity`)
 - **T** → Player Start setzen
 - `firstperson.js` berechnet Velocity, `thirdperson.js` bewegt Character
-- Collision via `scene.pickFromRay()`, throttled 10x/sec
+- Collision via `scene.pickFromRay()`: Wände ~7x/sec (`COLLISION_INTERVAL` 150 ms),
+  Boden-Clamp auf 3D Tiles ~3x/sec (`firstperson.js`)
 
 ---
 
