@@ -161,6 +161,13 @@ function geobim_require_owner($opts = []) {
             echo json_encode(['error' => 'Invalid or revoked plugin token']);
             exit;
         }
+        // A member's token (see _members.php) acts for the member, never here
+        $by = strtolower((string)($rec['createdBy'] ?? ''));
+        if ($by !== '' && !in_array($by, GEOBIM_OWNER_EMAILS, true)) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Owner only']);
+            exit;
+        }
         return ['email' => GEOBIM_OWNER_EMAILS[0], 'via' => 'plugin-token', 'token' => $rec['id'], 'label' => $rec['label'] ?? ''];
     }
     $payload = geobim_verify_firebase_token($m[1]);

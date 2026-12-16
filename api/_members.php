@@ -5,12 +5,16 @@
 // the repo is public and these are other people's addresses), keyed by the
 // account's email:
 //   {"someone@example.com": {"area": "smith", "label": "Smith",
-//                            "uid": "<Firebase uid, optional>", "quota_gb": 10}}
+//                            "uid": "<Firebase uid, optional>", "quota_gb": 10,
+//                            "plugin_tokens": true}}
 //   area     — folder name model/users/<area>/, [a-z0-9_]{2,32}, unique
 //   label    — prefix of the member's models in the owner's model list
 //   uid      — if set, only this Firebase account gets the area, not another
 //              one that happens to carry the same address
 //   quota_gb — disk space of the area (default GEOBIM_MEMBER_QUOTA_GB)
+//   plugin_tokens — true: the member may create Rhino plugin tokens
+//              (api/plugin-tokens.php); they upload into the member's area.
+//              Removing it (or the entry) disables the member's tokens at once.
 //
 // model/users/<area>/ has the layout of model/ itself: GLBs, tileset folders,
 // placements.json, model-names.json, _staging/ (the converter puts a job's
@@ -29,7 +33,7 @@ function geobim_area_valid($area) {
     return is_string($area) && preg_match('/^[a-z0-9_]{2,32}$/', $area) === 1;
 }
 
-// email => ['email', 'area', 'label', 'uid', 'quota_bytes']
+// email => ['email', 'area', 'label', 'uid', 'quota_bytes', 'plugin_tokens']
 function geobim_members() {
     static $members = null;
     if ($members !== null) return $members;
@@ -51,6 +55,7 @@ function geobim_members() {
             'label' => $label !== '' ? (function_exists('mb_substr') ? mb_substr($label, 0, 40) : substr($label, 0, 40)) : $area,
             'uid' => is_string($m['uid'] ?? null) && $m['uid'] !== '' ? $m['uid'] : null,
             'quota_bytes' => (int)($quota * 1024 * 1024 * 1024),
+            'plugin_tokens' => ($m['plugin_tokens'] ?? false) === true,
         ];
     }
     return $members;
@@ -108,8 +113,31 @@ function geobim_is_member() {
     return $u !== null && $u['role'] === 'member';
 }
 
-// Like geobim_require_owner(), but members pass too. Plugin tokens stay the
-// owner's ($opts['plugin'], see _plugin_tokens.php).
+// May this caller (owner or member) have Rhino plugin tokens? The owner
+// always; a member only with "plugin_tokens": true in members.json.
+function geobim_plugin_tokens_allowed($user) {
+    if (!$user) return false;
+    if ($user['role'] === 'owner') return true;
+    return !empty($user['member']['plugin_tokens']);
+}
+
+// The caller a plugin token record acts for: the account that created it, as
+// owner or member, decided now (an entry removed from members.json, or one
+// without plugin_tokens, disables its tokens at once). Null if none.
+function geobim_plugin_token_user($rec) {
+    $email = strtolower((string)($rec['createdBy'] ?? ''));
+    if ($email === '') $email = GEOBIM_OWNER_EMAILS[0];   // tokens from before member tokens
+    $u = geobim_user_for_email($email, 'plugin-token');
+    if (!$u || !geobim_plugin_tokens_allowed($u)) return null;
+    $u['token'] = $rec['id'] ?? '';
+    $u['token_label'] = $rec['label'] ?? '';
+    return $u;
+}
+
+// Like geobim_require_owner(), but members pass too. With $opts['plugin'] a
+// Rhino plugin token ("gbp_…", _plugin_tokens.php) is accepted as well and
+// acts for the account that created it: the owner (model/) or a member (their
+// area). Endpoints without it refuse plugin tokens.
 function geobim_require_user($opts = []) {
     $u = geobim_session_user();
     if ($u) return $u;
@@ -120,8 +148,20 @@ function geobim_require_user($opts = []) {
         exit;
     }
     if (strncmp($m[1], 'gbp_', 4) === 0) {
-        $owner = geobim_require_owner($opts);
-        return ['email' => $owner['email'], 'role' => 'owner', 'via' => 'plugin-token', 'area' => null, 'label' => '', 'member' => null];
+        if (empty($opts['plugin'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Plugin tokens are not accepted here']);
+            exit;
+        }
+        require_once __DIR__ . '/_plugin_tokens.php';
+        $rec = geobim_plugin_token_check($m[1]);
+        $u = $rec ? geobim_plugin_token_user($rec) : null;
+        if (!$u) {
+            http_response_code(401);
+            echo json_encode(['error' => 'Invalid or revoked plugin token']);
+            exit;
+        }
+        return $u;
     }
     $payload = geobim_verify_firebase_token($m[1]);
     if (!$payload) {
