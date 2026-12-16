@@ -80,9 +80,19 @@ const CONFIG = {
         screenSpaceError: 3,
         cacheBytes: 1024 * 1024 * 1024,
         maximumCacheOverflowBytes: 512 * 1024 * 1024,
-        shadowSize: 2048,
+        // 4096 per cascade: sharper shadow edges on BIM models (phones start with
+        // Performance, so Balanced is the desktop default)
+        shadowSize: 4096,
         maxPixelRatio: 1.5,
-        enableSSAO: false,
+        // Ambient occlusion: corners, joints and recesses read as depth. Half the
+        // directions and steps of Quality — measured on an RTX 2060 (1723 × 778,
+        // MSAA 4×): about 3 % frame time instead of 8 %
+        enableSSAO: true,
+        ssaoIntensity: 8.8,
+        ssaoBias: 0.26,
+        ssaoLengthCap: 0.07,
+        ssaoDirectionCount: 4,
+        ssaoStepCount: 16,
         enableShadows: true,
         // MSAA from Balanced on: smooth edges on thin BIM geometry without FXAA's blur
         enableFXAA: false,
@@ -646,21 +656,29 @@ const BimViewer = {
       // HBAO — Horizon-Based Ambient Occlusion (CesiumJS 1.124+)
       // Its only tuning uniforms are intensity, bias, lengthCap, directionCount
       // and stepCount; the old SSAO names (stepSize, frustumLength, blur*) are gone.
+      // Start values = Balanced preset; they apply when AO is switched on by hand
+      // in a preset without AO values (Performance)
       const ao = scene.postProcessStages.ambientOcclusion;
       if (ao) {
-        ao.uniforms.intensity = 3.0;
-        ao.uniforms.bias = 0.1;
-        ao.uniforms.lengthCap = 0.26;
-        ao.uniforms.directionCount = 8;
-        ao.uniforms.stepCount = 32;
+        ao.uniforms.intensity = 8.8;
+        ao.uniforms.bias = 0.26;
+        ao.uniforms.lengthCap = 0.07;
+        ao.uniforms.directionCount = 4;
+        ao.uniforms.stepCount = 16;
       }
 
-      // Sun at Cesium's default intensity: PBR Neutral tone mapping keeps white BIM
-      // surfaces from blowing out (with and without HDR); with HDR the Lighting
-      // panel's exposure slider is the regulator. 0.75 together with the old dim
-      // image-based lighting (ibl.js) made models flat and grey.
+      // Sun intensity 3.0 (Cesium's own default is 2.0). In Cesium's PBR a matte
+      // surface facing the sun gets about intensity / π of its colour, so the 1.0
+      // used up to v2.1.0 lit BIM models with a third of their colour and the
+      // sky's image-based light (ibl.js) tinted them blue-grey. 3.0 together with
+      // IBL 0.6 / 0.7 gives neutral, readable surfaces; PBR Neutral tone mapping
+      // keeps white ones from blowing out (with and without HDR), with HDR the
+      // Lighting panel's exposure slider is the regulator. Terrain is not affected.
+      // Checked on the demo scenes (clinic, Siegtal, Deichbrücke, Merendree) at
+      // 15:00 and 19:30, Balanced (HDR) and without HDR.
+      this.defaultSunIntensity = 3.0;
       scene.light = new Cesium.SunLight({
-        intensity: 1.0
+        intensity: this.defaultSunIntensity
       });
 
       // Shadow quality defaults

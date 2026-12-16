@@ -117,9 +117,9 @@
         this.setTime('2024-10-15T13:30:00');
       }
 
-      // STEP 5: Sun intensity as at start (core.js)
+      // STEP 5: Sun intensity as at start (core.js defaultSunIntensity)
       if (typeof this.setSunIntensity === 'function') {
-        this.setSunIntensity(1.0);
+        this.setSunIntensity(this.defaultSunIntensity || 3.0);
       }
 
       // STEP 6: Update all tilesets
@@ -159,9 +159,9 @@
       this.viewer.scene.globe.shadows = Cesium.ShadowMode.DISABLED;
       console.log('  ✅ Shadows disabled');
 
-      // Restore default sun intensity (core.js)
+      // Restore default sun intensity (core.js defaultSunIntensity)
       if (typeof this.setSunIntensity === 'function') {
-        this.setSunIntensity(1.0);
+        this.setSunIntensity(this.defaultSunIntensity || 3.0);
       }
 
       // Reset tilesets to bright mode
