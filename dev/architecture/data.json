@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-15",
- "commit": "11b9d92",
- "commitDate": "2026-12-15",
- "branch": "staging-next",
+ "generated": "2026-12-16",
+ "commit": "587d12b",
+ "commitDate": "2026-12-16",
+ "branch": "staging-next-light",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 20,
+ "unreleased": 22,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 117,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 122,
-  "jsLines": 55524,
+  "jsLines": 55550,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 46,
@@ -991,7 +991,7 @@
   },
   {
    "file": "core.js",
-   "lines": 2833,
+   "lines": 2851,
    "purpose": "Viewer initialization, asset loading, performance presets, Google/OSM, globe controls"
   },
   {
@@ -1158,7 +1158,7 @@
   },
   {
    "id": "unreleased",
-   "title": "20 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "22 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Architekturseite aus dem Repo",
@@ -1169,6 +1169,7 @@
     "Punktwolken-Preset „Scan vs. Model“",
     "Grading: Terrassen",
     "Grading: Planum mit Gefälle",
+    "Licht neu abgestimmt: Sonne 3,0, IBL 0,6 / 0,7, AO und Schatten 4096 in Balanced",
     "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",
     "CesiumJS 1.147 → 1.148.1",
     "Sensor-Buttons nur, wo sie passen",
@@ -1180,6 +1181,7 @@
     "WEA-Panel lässt sich zuklappen",
     "WEA „Buildings“ für Gäste",
     "Punktwolken: EDL im Modus „Fixed Size“ und Schatten",
+    "Upload aus anderen Web-Apps per Token: Preflight bekam 401",
     "`.claude/` nicht mehr ausgeliefert"
    ]
   }

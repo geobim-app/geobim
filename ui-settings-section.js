@@ -142,13 +142,13 @@
         <div id="iblControls" style="margin-top: 8px;">
           <div class="modern-slider-group">
             <label class="modern-label-small">Diffus</label>
-            <input type="range" id="iblDiffuseSlider" min="0" max="1" step="0.05" value="1.0" class="modern-slider-small">
-            <span id="iblDiffuseValue" class="modern-value-small">1.00</span>
+            <input type="range" id="iblDiffuseSlider" min="0" max="1" step="0.05" value="0.6" class="modern-slider-small">
+            <span id="iblDiffuseValue" class="modern-value-small">0.60</span>
           </div>
           <div class="modern-slider-group">
             <label class="modern-label-small">Spiegelung</label>
-            <input type="range" id="iblSpecularSlider" min="0" max="1" step="0.05" value="1.0" class="modern-slider-small">
-            <span id="iblSpecularValue" class="modern-value-small">1.00</span>
+            <input type="range" id="iblSpecularSlider" min="0" max="1" step="0.05" value="0.7" class="modern-slider-small">
+            <span id="iblSpecularValue" class="modern-value-small">0.70</span>
           </div>
         </div>
       </div>

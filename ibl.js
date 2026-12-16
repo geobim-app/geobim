@@ -8,7 +8,7 @@
  */
 
 // ===============================
-// CESIUM BIM VIEWER - IBL MODULE v1.5
+// CESIUM BIM VIEWER - IBL MODULE v1.6
 // Image-Based Lighting (diffuse + specular) from the environment
 // Independent from dynamic lighting (lighting.js)
 // ===============================
@@ -26,9 +26,15 @@
   // light; together with factors 0.35 / 0.25 it left almost no image-based
   // light — models looked as flat as with IBL off.
 
-  // Defaults up to v1.4; a saved state with exactly these is not a choice
-  const OLD_DEFAULT_DIFFUSE = 0.35;
-  const OLD_DEFAULT_SPECULAR = 0.25;
+  // Since v1.6 the factors are 0.6 / 0.7 with the sun at 3.0 (core.js
+  // defaultSunIntensity): at 1.0 / 1.0 with the sun at 1.0 the bluish sky light
+  // outweighed the sun and BIM models looked dark blue-grey.
+
+  // Earlier defaults (v1.4: 0.35 / 0.25, v1.5: 1.0 / 1.0); a saved state with
+  // exactly one of these pairs is not a choice
+  const OLD_DEFAULTS = [[0.35, 0.25], [1.0, 1.0]];
+  const DEFAULT_DIFFUSE = 0.6;
+  const DEFAULT_SPECULAR = 0.7;
 
   // === STATIC KTX2 MODE ===
   // Uses a pre-baked KTX2 cubemap for consistent outdoor lighting.
@@ -53,8 +59,8 @@
   BimViewer.ibl = {
     enabled: true,
     mode: 'dynamic',  // 'dynamic' | 'static'
-    diffuse: 1.0,
-    specular: 1.0
+    diffuse: DEFAULT_DIFFUSE,
+    specular: DEFAULT_SPECULAR
   };
 
   // ===============================
@@ -69,7 +75,9 @@
         var parsed = JSON.parse(saved);
         if (typeof parsed.enabled === 'boolean') this.ibl.enabled = parsed.enabled;
         if (parsed.mode === 'dynamic' || parsed.mode === 'static') this.ibl.mode = parsed.mode;
-        var oldDefaults = parsed.diffuse === OLD_DEFAULT_DIFFUSE && parsed.specular === OLD_DEFAULT_SPECULAR;
+        var oldDefaults = OLD_DEFAULTS.some(function(d) {
+          return parsed.diffuse === d[0] && parsed.specular === d[1];
+        });
         if (!oldDefaults) {
           if (typeof parsed.diffuse === 'number') this.ibl.diffuse = parsed.diffuse;
           if (typeof parsed.specular === 'number') this.ibl.specular = parsed.specular;
@@ -282,6 +290,6 @@
     this.applyIBLToAll();
   };
 
-  console.log('IBL module loaded v1.5 (environment map light)');
+  console.log('IBL module loaded v1.6 (environment map light)');
 
 })(window.BimViewer = window.BimViewer || {});
