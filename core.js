@@ -80,9 +80,9 @@ const CONFIG = {
         screenSpaceError: 3,
         cacheBytes: 1024 * 1024 * 1024,
         maximumCacheOverflowBytes: 512 * 1024 * 1024,
-        // 4096 per cascade: sharper shadow edges on BIM models (phones start with
-        // Performance, so Balanced is the desktop default)
-        shadowSize: 4096,
+        // 2048: 4096 cost about 15 % frame rate while turning fast over a city
+        // (1920 × 1080, RTX 2060: median 45 instead of 53 fps); Quality has 4096
+        shadowSize: 2048,
         maxPixelRatio: 1.5,
         // No ambient occlusion: HBAO costs about a third of the frame rate at
         // 1920 × 1080 over a city (RTX 2060, MSAA 4×: ~50 → ~32 fps, also with 4
