@@ -8,8 +8,10 @@
 // (model/ is per site and not in git; dot paths are never served by
 // model-file.php, the folder also gets a deny-all .htaccess — like .shares).
 //
-// Tokens act as the owner, but only on endpoints that opt in with
-// geobim_require_owner(['plugin' => true]) — upload, job status and
+// Tokens act for the account that created them ("createdBy"): the owner, or a
+// member with "plugin_tokens": true (_members.php, geobim_plugin_token_user),
+// whose uploads land in the member's area. Only on endpoints that opt in with
+// geobim_require_user(['plugin' => true]) — upload, job status and
 // plugin-whoami — never on deleting, placing or sharing models.
 //
 // Record: {id, label, hash, prefix, created, createdBy, lastUsed|null, revoked|null}

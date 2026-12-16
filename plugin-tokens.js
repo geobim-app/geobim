@@ -8,12 +8,15 @@
  */
 
 // ===============================
-// RHINO PLUGIN TOKENS (owner only)
+// RHINO PLUGIN TOKENS (owner, and members with "plugin_tokens")
 // Block "Rhino plugin" in the sidebar header (classic) / Account panel
 // (panel UI — the header moves there): create a token for the geoBIM.app
 // Rhino plugin (geobim-rhino), shown once to copy, list with "last used",
-// revoke. Server: api/plugin-tokens.php (owner session cookie); tokens can
-// only upload models and poll their conversion (api/_plugin_tokens.php).
+// revoke. Server: api/plugin-tokens.php (session cookie); tokens can only
+// upload models and poll their conversion (api/_plugin_tokens.php), into
+// the model area of the account that created them. Members get the block
+// only when members.json enables it (api/_members.php) — the GET answers 403
+// otherwise; the owner's list also shows members' tokens ("by").
 // ===============================
 'use strict';
 
@@ -63,7 +66,7 @@
       list.innerHTML = tokens.length ? tokens.map(function(t) {
         return '<li class="plugin-tokens-item">' +
           '<span class="plugin-tokens-name">' + esc(t.label) + '</span>' +
-          '<span class="plugin-tokens-meta">' + esc(t.prefix) + '… · ' + esc(when(t.lastUsed)) + '</span>' +
+          '<span class="plugin-tokens-meta">' + (t.by ? esc(t.by) + ' · ' : '') + esc(t.prefix) + '… · ' + esc(when(t.lastUsed)) + '</span>' +
           '<button type="button" class="modern-icon-btn modern-icon-btn-danger plugin-tokens-revoke" data-token-id="' + esc(t.id) +
             '" title="Revoke ' + esc(t.label) + '" aria-label="Revoke ' + esc(t.label) + '"><i data-lucide="trash-2"></i></button>' +
           '</li>';
@@ -166,6 +169,10 @@
     }
     if (!window.BimViewer || !BimViewer.ownerSessionReady) return;
     if (!(await BimViewer.ownerSessionReady)) return;
+    // Members too have a session; the server decides whether this account has tokens
+    if (BimViewer.serverRole !== 'owner') {
+      try { await api('GET'); } catch (err) { return; }
+    }
     // ui.js builds the header after DOMContentLoaded; the ion indicator docks later
     for (var i = 0; i < 40; i++) {
       place();

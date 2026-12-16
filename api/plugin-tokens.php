@@ -1,17 +1,21 @@
 <?php
 // geoBIM.app — manage Rhino plugin tokens (Account panel, plugin-tokens.js).
 //
-//   GET                         → {tokens: [{id, label, prefix, created, lastUsed, revoked}]}
+//   GET                         → {tokens: [{id, label, prefix, created, lastUsed, revoked, by}]}
 //   POST {label}                → {token, id, ...} — the token is shown only here, once
 //   POST {action: "revoke", id} → {ok: true}
 //
-// Owner only via session cookie or Firebase ID token — never with a plugin
-// token itself, so a leaked token can't mint new ones.
+// The owner, and members with "plugin_tokens": true in members.json
+// (_members.php), via session cookie or Firebase ID token — never with a
+// plugin token itself, so a leaked token can't mint new ones. A token acts for
+// the account that created it: a member's uploads land in the member's area.
+// Members see and revoke their own tokens; the owner sees and revokes all
+// ("by" names the member, empty for the owner's own).
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 require __DIR__ . '/_owner_auth.php';
+require __DIR__ . '/_members.php';
 require __DIR__ . '/_plugin_tokens.php';
-$owner = geobim_require_owner();
 
 function fail($message, $code = 400) {
     http_response_code($code);
@@ -19,11 +23,34 @@ function fail($message, $code = 400) {
     exit;
 }
 
+$user = geobim_require_user();   // no plugin tokens here
+if (!geobim_plugin_tokens_allowed($user)) fail('Plugin tokens are not enabled for this account', 403);
+$email = strtolower($user['email']);
+$isOwner = $user['role'] === 'owner';
+
+// Email of the account a record belongs to (tokens from before member tokens: the owner's)
+function token_account($r) {
+    $by = strtolower((string)($r['createdBy'] ?? ''));
+    return $by !== '' ? $by : GEOBIM_OWNER_EMAILS[0];
+}
+
+// Is this record the caller's to see and revoke?
+$visible = function ($r) use ($email, $isOwner) {
+    return $isOwner || token_account($r) === $email;
+};
+
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
-    $tokens = array_map('geobim_plugin_token_public', geobim_plugin_tokens_load());
-    echo json_encode(['tokens' => array_values(array_filter($tokens, function ($t) { return empty($t['revoked']); }))]);
+    $members = geobim_members();
+    $tokens = [];
+    foreach (geobim_plugin_tokens_load() as $r) {
+        if (!empty($r['revoked']) || !$visible($r)) continue;
+        $acct = token_account($r);
+        $by = (!$isOwner || in_array($acct, GEOBIM_OWNER_EMAILS, true)) ? '' : ($members[$acct]['label'] ?? $acct);
+        $tokens[] = geobim_plugin_token_public($r) + ['by' => $by];
+    }
+    echo json_encode(['tokens' => $tokens]);
     exit;
 }
 
@@ -36,9 +63,9 @@ try {
     if (($body['action'] ?? '') === 'revoke') {
         $id = (string)($body['id'] ?? '');
         if (!preg_match('/^[a-f0-9]{16}$/', $id)) fail('Invalid token id');
-        $ok = geobim_plugin_tokens_update(function (&$list) use ($id) {
+        $ok = geobim_plugin_tokens_update(function (&$list) use ($id, $visible) {
             foreach ($list as &$r) {
-                if (($r['id'] ?? '') === $id && empty($r['revoked'])) { $r['revoked'] = gmdate('c'); return true; }
+                if (($r['id'] ?? '') === $id && empty($r['revoked']) && $visible($r)) { $r['revoked'] = gmdate('c'); return true; }
             }
             return false;
         });
@@ -57,18 +84,21 @@ try {
         'hash' => hash('sha256', $token),
         'prefix' => substr($token, 0, 8),
         'created' => gmdate('c'),
-        'createdBy' => $owner['email'] ?? '',
+        'createdBy' => $email,
         'lastUsed' => null,
         'revoked' => null,
     ];
-    geobim_plugin_tokens_update(function (&$list) use ($rec) {
-        $active = array_filter($list, function ($r) { return empty($r['revoked']); });
+    // At most GEOBIM_PLUGIN_TOKEN_MAX active tokens per account
+    geobim_plugin_tokens_update(function (&$list) use ($rec, $email) {
+        $active = array_filter($list, function ($r) use ($email) {
+            return empty($r['revoked']) && token_account($r) === $email;
+        });
         if (count($active) >= GEOBIM_PLUGIN_TOKEN_MAX) {
             throw new RuntimeException('At most ' . GEOBIM_PLUGIN_TOKEN_MAX . ' tokens — revoke one first');
         }
         $list[] = $rec;
     });
-    echo json_encode(array_merge(geobim_plugin_token_public($rec), ['token' => $token]));
+    echo json_encode(array_merge(geobim_plugin_token_public($rec), ['token' => $token, 'by' => '']));
 } catch (RuntimeException $e) {
     fail($e->getMessage(), 409);
 }
