@@ -8,6 +8,17 @@
 // account per email, so the address identifies the owner, once verified
 // (geobim_token_email_verified).
 
+// CORS preflight (e.g. ifc.geobim.app uploading with a Bearer token): the
+// browser sends OPTIONS without the Authorization header and needs a 2xx, or
+// it never sends the real request. Answer it before any sign-in check; the
+// Access-Control-* headers come from Apache (apache2.conf). Nothing runs and
+// nothing is read, so this grants nothing: the real request is still checked.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS' && isset($_SERVER['HTTP_ACCESS_CONTROL_REQUEST_METHOD'])) {
+    header('Access-Control-Max-Age: 600');
+    http_response_code(204);
+    exit;
+}
+
 const GEOBIM_FIREBASE_PROJECT = 'publictwin-ad6c7';
 const GEOBIM_OWNER_EMAILS = ['christof2304@gmail.com'];
 const GEOBIM_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
