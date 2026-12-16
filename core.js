@@ -84,10 +84,11 @@ const CONFIG = {
         // Performance, so Balanced is the desktop default)
         shadowSize: 4096,
         maxPixelRatio: 1.5,
-        // Ambient occlusion: corners, joints and recesses read as depth. Half the
-        // directions and steps of Quality — measured on an RTX 2060 (1723 × 778,
-        // MSAA 4×): about 3 % frame time instead of 8 %
-        enableSSAO: true,
+        // No ambient occlusion: HBAO costs about a third of the frame rate at
+        // 1920 × 1080 over a city (RTX 2060, MSAA 4×: ~50 → ~32 fps, also with 4
+        // directions / 16 steps); it stays in Quality and up. The AO start values
+        // below (scene setup) apply when it is switched on by hand.
+        enableSSAO: false,
         ssaoIntensity: 8.8,
         ssaoBias: 0.26,
         ssaoLengthCap: 0.07,
@@ -658,8 +659,8 @@ const BimViewer = {
       // HBAO — Horizon-Based Ambient Occlusion (CesiumJS 1.124+)
       // Its only tuning uniforms are intensity, bias, lengthCap, directionCount
       // and stepCount; the old SSAO names (stepSize, frustumLength, blur*) are gone.
-      // Start values = Balanced preset; they apply when AO is switched on by hand
-      // in a preset without AO values (Performance)
+      // Start values = Balanced preset's AO values (AO itself is off there); they
+      // apply when AO is switched on by hand in Performance or Balanced
       const ao = scene.postProcessStages.ambientOcclusion;
       if (ao) {
         ao.uniforms.intensity = 8.8;

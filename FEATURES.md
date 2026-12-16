@@ -326,7 +326,7 @@ the credit is rendered. Links must remain active and clickable per the license.
 
 | Feature | Description | Files |
 |---|---|---|
-| 4 Performance Presets | Performance, Balanced, Quality, Ultra — control SSAO (from Balanced: 4 directions / 16 steps, Quality and up 8–16 / 32), shadows (map size 2048 in Performance, 4096 from Balanced), LOD, tile cache, anti-aliasing, render resolution. | `core.js` |
+| 4 Performance Presets | Performance, Balanced, Quality, Ultra — control SSAO (Quality and up), shadows (map size 2048 in Performance, 4096 from Balanced), LOD, tile cache, anti-aliasing, render resolution. | `core.js` |
 | Start Preset | Starts in Balanced; phones and tablets (touch as primary pointer, no hover) start in Performance. A preset picked in Settings is remembered per browser. The Settings dropdown shows the active preset. | `core.js`, `ui-settings-section.js` |
 | Render Resolution | Render pixels per CSS pixel follow `devicePixelRatio` up to a cap per preset: Performance 1.0 (CSS pixels, as before), Balanced 1.5, Quality/Ultra 2. Follows a move to another monitor and browser zoom; fixed point-cloud point sizes keep their on-screen size. | `render-resolution.js`, `pointcloud.js` |
 | Tileset-Level Settings | `maximumScreenSpaceError`, `cacheBytes` / `maximumCacheOverflowBytes`, `skipLevelOfDetail`, `cullRequestsWhileMoving`, `preloadWhenHidden`, `dynamicScreenSpaceError` applied per tileset. | `core.js` |
