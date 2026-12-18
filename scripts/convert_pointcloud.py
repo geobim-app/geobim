@@ -522,7 +522,11 @@ def main():
             if warn:
                 warnings.append(warn)
             if crs is not None:
-                georef_args = ["--srs_out", "4978"]
+                # LAS stores X = easting/longitude, Y = northing/latitude whatever
+                # axis order the CRS declares. Gauss-Krueger (EPSG:31466-31469) is
+                # northing-first, so without always_xy py3dtiles swaps the two
+                # (B29 BA2: lon 28.8 / lat 30.8 instead of 10.04 / 48.82).
+                georef_args = ["--srs_out", "4978", "--pyproj-always-xy"]
                 if not from_header:
                     georef_args += ["--srs_in", str(crs.to_epsg())]
                 georef = crs
