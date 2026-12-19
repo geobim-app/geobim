@@ -386,7 +386,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | **G** | Toggle first-person walk mode | `firstperson.js` |
 | **V** | In walk mode: switch first / third person | `thirdperson.js` |
 | **T** | Set Player Start | `thirdperson.js` |
-| **WASD**, **Shift**, **Q/E** | Walk, sprint, up / down (walk mode) | `firstperson.js` |
+| **WASD**, **Shift**, **Q/E** | Walk, sprint, fly up / sink and land (walk mode) | `firstperson.js` |
 | **X** | Transform mode (move / rotate assets) | `glb-gizmo.js` |
 | **I** | Isolate the selected element | `model-scope.js` |
 | **Shift+I** | End isolate | `model-scope.js` |
@@ -587,14 +587,13 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 
 | Feature | Description | Files |
 |---|---|---|
-| First-Person Mode | WASD + mouse or Xbox controller navigation at ground level. Press G to toggle. | `firstperson.js` |
-| Wall Collision | Raycast-based collision against 3D Tiles mesh (6 rays, throttled 10x/sec). | `firstperson.js` |
-| Velocity Smoothing | Lerp-based acceleration/deceleration for smooth movement. | `firstperson.js` |
-| Terrain Clamping | Downward raycast keeps player on terrain surface (works indoors). | `firstperson.js` |
-| Third-Person Mode | Animated Cesium_Man character with camera orbit. Press V to toggle. | `thirdperson.js` |
+| First-Person Mode | WASD + mouse or Xbox controller navigation at ground level. Press G to toggle. Walking stays horizontal whatever the view pitch; pace in m/s (default 2, Shift ×3), independent of the frame rate. Q flies up (no gravity while flying), E sinks and lands. | `firstperson.js` |
+| Wall Collision | Optional (settings panel): chest-height ray in the walking direction plus a drop check ahead, throttled ~7x/sec. | `firstperson.js` |
+| Floor & Gravity | Floor = highest surface at most 0.5 m above the feet: `pickFromRay` down onto 3D tiles/models (~8x/sec) and the terrain where it is not clipped (a clip polygon over a building with floors below the street). Steps up to 0.5 m are walked, larger drops are fallen with gravity; terrain above the head does not lift the walker out of a basement. | `firstperson.js` |
+| Third-Person Mode | Animated Cesium_Man character with camera orbit. Press V to toggle. Same pace, floor and gravity as first person. | `thirdperson.js` |
 | Unreal-Style Controls | Character always faces movement direction. No backward walking. | `thirdperson.js` |
 | Player Start | Click any surface (T key) to set spawn point, including rooftops. | `thirdperson.js` |
-| Floor Clamping | Dual system: `globe.getHeight()` for terrain + `pickFromRay` for 3D tiles. | `thirdperson.js` |
+| Spring Arm | A ray from the head to the camera (~10x/sec) pulls the camera in front of walls; it moves back out to the zoomed distance when the view is clear. | `thirdperson.js` |
 | Xbox Controller | Full gamepad support in both modes. Left stick = move, right stick = look/orbit. | `firstperson.js`, `thirdperson.js` |
 
 ---
