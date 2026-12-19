@@ -233,7 +233,7 @@
 | Dynamic Lighting | Sun-based shadows with globe lighting, dynamic atmosphere, and time-of-day control. Cesium World Terrain is reloaded with vertex normals only while it is the active terrain; Mapterhorn, ArcGIS, ion terrain assets and guests keep their terrain. | `lighting.js` |
 | Time Presets | Dawn, Morning, Noon, Afternoon, Sunset, Dusk, Night, Midnight. | `lighting.js` |
 | Time Animation | Animate sun position with adjustable speed multiplier. | `lighting.js` |
-| Shadow Quality | Soft shadows, normal offset; max distance (500–2000 m), map size (2048/4096) and bias per preset — Dynamic Lighting keeps the preset's values. | `lighting.js`, `core.js` |
+| Shadow Quality | Soft shadows, normal offset; max distance (500–2000 m) and map size (2048/4096) per preset — Dynamic Lighting keeps the preset's values. Bias raised for city-scale tilesets (normal offset 0.3 m, depth bias 0.0003), so lit facades show no stripes (shadow acne). | `lighting.js`, `core.js` |
 | Shadow Intensity | Adjustable darkness (0–1). Default 0.4. | `lighting.js` |
 | Sun Intensity | 3.0 (`BimViewer.defaultSunIntensity`, also with dynamic lighting; Cesium's own default is 2.0); PBR Neutral tone mapping prevents overexposure on white BIM surfaces. | `core.js`, `lighting.js` |
 | IBL (Dynamic) | Reflections and diffuse light from the CesiumJS environmentMapManager (sky and atmosphere around the model), both follow sun position and time of day. Sun at intensity 3.0. | `ibl.js`, `core.js` |

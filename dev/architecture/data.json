@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-19",
- "commit": "a3c884d",
+ "commit": "53f1a17",
  "commitDate": "2026-12-19",
- "branch": "staging-next-gzip",
+ "branch": "staging-next-shadow",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 28,
+ "unreleased": 29,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 118,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 123,
-  "jsLines": 55835,
+  "jsLines": 55846,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 47,
@@ -998,7 +998,7 @@
   },
   {
    "file": "core.js",
-   "lines": 2852,
+   "lines": 2863,
    "purpose": "Viewer initialization, asset loading, performance presets, Google/OSM, globe controls"
   },
   {
@@ -1042,7 +1042,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.317,
+ "largestShare": 0.318,
  "rules": [
   {
    "n": 1,
@@ -1165,7 +1165,7 @@
   },
   {
    "id": "unreleased",
-   "title": "28 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "29 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Rhino-Plugin-Tokens für Mitglieder",
@@ -1191,6 +1191,7 @@
     "WEA-Panel lässt sich zuklappen",
     "WEA „Buildings“ für Gäste",
     "Punktwolken: EDL im Modus „Fixed Size“ und Schatten",
+    "Schatten ohne Streifen auf Fassaden",
     "Walk-Modus: Tempo, Boden und Kamera",
     "Upload aus anderen Web-Apps per Token: Preflight bekam 401",
     "Punktwolken in Gauß-Krüger landen nicht mehr vertauscht",
