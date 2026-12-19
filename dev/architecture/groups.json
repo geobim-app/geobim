@@ -8,7 +8,7 @@
     { "id": 2, "name": "Anmeldung", "color": "#a3b1c4",
       "files": ["ion-auth.js", "auth.js", "auth-gate.js"] },
     { "id": 3, "name": "Kern", "color": "#2ECFB0",
-      "files": ["core.js", "render-resolution.js", "clipping-planes-guard.js", "features.js", "hideFeatures.js", "model-scope.js", "comments.js", "inspection.js", "inspection-report.js", "geoid_terrain.js", "pointcloud.js", "pointcloud-upload.js", "pointcloud-autocolor.js"] },
+      "files": ["core.js", "render-resolution.js", "ao-adaptive.js", "clipping-planes-guard.js", "features.js", "hideFeatures.js", "model-scope.js", "comments.js", "inspection.js", "inspection-report.js", "geoid_terrain.js", "pointcloud.js", "pointcloud-upload.js", "pointcloud-autocolor.js"] },
     { "id": 4, "name": "Section-Inhalte", "color": "#25A98F",
       "files": ["ui-pointcloud-section.js", "ui-splat-section.js", "ui-about-section.js", "ui-lighting-section.js", "ui-settings-section.js", "ui-comments-section.js", "ui-visibility-section.js", "ui-ifc-section.js", "ui-revit-section.js", "ui-assets-section.js", "ui-drawing-section.js", "ui-views-section.js", "ui-scenes-section.js", "ui-split-section.js", "ui-site-section.js", "ui-layer-section.js"] },
     { "id": 5, "name": "Geo, Messen, Clipping", "color": "#1f8a76",

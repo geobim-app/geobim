@@ -1,20 +1,20 @@
 {
- "generated": "2026-12-15",
- "commit": "43870e0",
- "commitDate": "2026-12-15",
- "branch": "main",
+ "generated": "2026-12-19",
+ "commit": "2892098",
+ "commitDate": "2026-12-19",
+ "branch": "fix/shadow-acne",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 2,
+ "unreleased": 8,
  "cesium": "1.147",
  "counts": {
-  "scripts": 113,
-  "local": 106,
+  "scripts": 114,
+  "local": 107,
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 118,
-  "jsLines": 54037,
+  "jsLines": 54048,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 42,
@@ -71,12 +71,13 @@
    "id": 3,
    "name": "Kern",
    "color": "#2ECFB0",
-   "count": 13,
+   "count": 14,
    "from": 17,
-   "to": 29,
+   "to": 30,
    "files": [
     "core.js",
     "render-resolution.js",
+    "ao-adaptive.js",
     "clipping-planes-guard.js",
     "features.js",
     "hideFeatures.js",
@@ -95,8 +96,8 @@
    "name": "Section-Inhalte",
    "color": "#25A98F",
    "count": 16,
-   "from": 30,
-   "to": 45,
+   "from": 31,
+   "to": 46,
    "files": [
     "ui-pointcloud-section.js",
     "ui-splat-section.js",
@@ -121,8 +122,8 @@
    "name": "Geo, Messen, Clipping",
    "color": "#1f8a76",
    "count": 7,
-   "from": 46,
-   "to": 52,
+   "from": 47,
+   "to": 53,
    "files": [
     "geoid.js",
     "projected-coords.js",
@@ -138,8 +139,8 @@
    "name": "Karten & Gelände",
    "color": "#5fe0c6",
    "count": 7,
-   "from": 53,
-   "to": 59,
+   "from": 54,
+   "to": 60,
    "files": [
     "layerManager.js",
     "mapterhorn-terrain.js",
@@ -155,8 +156,8 @@
    "name": "Licht",
    "color": "#8fd3c4",
    "count": 5,
-   "from": 60,
-   "to": 64,
+   "from": 61,
+   "to": 65,
    "files": [
     "lighting.js",
     "ibl.js",
@@ -170,8 +171,8 @@
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
    "count": 10,
-   "from": 65,
-   "to": 74,
+   "from": 66,
+   "to": 75,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -190,8 +191,8 @@
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
    "count": 17,
-   "from": 75,
-   "to": 91,
+   "from": 76,
+   "to": 92,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -217,8 +218,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 92,
-   "to": 98,
+   "from": 93,
+   "to": 99,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -234,8 +235,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 99,
-   "to": 101,
+   "from": 100,
+   "to": 102,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -247,8 +248,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 102,
-   "to": 110,
+   "from": 103,
+   "to": 111,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -266,8 +267,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 3,
-   "from": 111,
-   "to": 113,
+   "from": 112,
+   "to": 114,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -380,6 +381,12 @@
   },
   {
    "file": "render-resolution.js",
+   "local": true,
+   "v": true,
+   "group": 3
+  },
+  {
+   "file": "ao-adaptive.js",
    "local": true,
    "v": true,
    "group": 3
@@ -957,14 +964,14 @@
  ],
  "largest": [
   {
+   "file": "core.js",
+   "lines": 2840,
+   "purpose": "Viewer initialization, asset loading, performance presets, Google/OSM, globe controls"
+  },
+  {
    "file": "site-analysis.js",
    "lines": 2838,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
-  },
-  {
-   "file": "core.js",
-   "lines": 2829,
-   "purpose": "Viewer initialization, asset loading, performance presets, Google/OSM, globe controls"
   },
   {
    "file": "layerManager.js",
@@ -1088,7 +1095,7 @@
  "findings": [
   {
    "id": "module-reference",
-   "title": "32 von 106 lokalen Skripten fehlen in der Module Reference",
+   "title": "32 von 107 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1127,10 +1134,16 @@
   },
   {
    "id": "unreleased",
-   "title": "2 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "8 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Architekturseite aus dem Repo",
+    "Tiles komprimiert ausgeliefert",
+    "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",
+    "SSAO ohne Streifen aus der Luft",
+    "Schatten ohne Streifen auf Fassaden",
+    "Punktwolken in Gauß-Krüger landen nicht mehr vertauscht",
+    "SSRF über Weiterleitungen im WMS-Redirect-Resolver geschlossen",
     "`.claude/` nicht mehr ausgeliefert"
    ]
   }
