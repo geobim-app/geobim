@@ -64,6 +64,22 @@
   line-height: 1.4;
 }
 
+.demo-scenes-credits a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.demo-scenes-credits a:hover {
+  color: var(--brand-teal);
+}
+
+.demo-scenes-credits a:focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 1px;
+  border-radius: var(--radius-sm);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .demo-scene { transition: none; }
 }

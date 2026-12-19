@@ -17,7 +17,8 @@
  * one with a click (read-only: never in scenes.list, so never saved).
  *
  * Per scene, "web" adds what the Desktop does in its own way:
- *   credits          model credits (CC BY 4.0) → "Data attribution" + a line here
+ *   credits          model credits → "Data attribution" + a line here;
+ *                    [text](https://…) becomes a link (licences, sources)
  *   split            {left: [folder], right: [folder]} → Split View, sides per model
  *   schedule         folder → construction schedule (4D) bar opens
  *   alignmentSection folder → section along the IfcAlignment axis
@@ -43,6 +44,13 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // Escaped text, [text](https://…) as a link opening in a new tab
+  function linkify(s) {
+    return esc(s).replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, function(m, text, url) {
+      return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';
     });
   }
 
@@ -109,7 +117,7 @@
     if (credit && display) display.removeStaticCredit(credit);
     credit = null;
     if (lines && lines.length && display) {
-      credit = new Cesium.Credit('Demo models: ' + lines.map(esc).join(' · '), false);
+      credit = new Cesium.Credit('Demo models: ' + lines.map(linkify).join(' · '), false);
       display.addStaticCredit(credit);
     }
   }
@@ -211,7 +219,7 @@
     var note = box.querySelector('.demo-scenes-credits');
     var lines = active && active.web && active.web.credits;
     note.hidden = !(lines && lines.length && !busy);
-    note.textContent = lines && lines.length ? 'Models: ' + lines.join(' · ') : '';
+    note.innerHTML = lines && lines.length ? 'Models: ' + lines.map(linkify).join(' · ') : '';
     if (window.lucide) lucide.createIcons({ nameAttr: 'data-lucide', node: list });
   }
 

@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-19",
- "commit": "fe0222e",
+ "commit": "434e08a",
  "commitDate": "2026-12-19",
- "branch": "staging-next-ao",
+ "branch": "staging-next-credits",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 30,
+ "unreleased": 31,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 119,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 124,
-  "jsLines": 55938,
+  "jsLines": 55946,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 47,
@@ -1172,7 +1172,7 @@
   },
   {
    "id": "unreleased",
-   "title": "30 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "31 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Rhino-Plugin-Tokens für Mitglieder",
@@ -1198,6 +1198,7 @@
     "WEA-Panel lässt sich zuklappen",
     "WEA „Buildings“ für Gäste",
     "Punktwolken: EDL im Modus „Fixed Size“ und Schatten",
+    "Credits für Manhattan und Grand Central vervollständigt, Links in Demo-Credits",
     "SSAO ohne Streifen aus der Luft",
     "Schatten ohne Streifen auf Fassaden",
     "Walk-Modus: Tempo, Boden und Kamera",
