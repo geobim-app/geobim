@@ -102,7 +102,8 @@
       enableTranslate: ctrl.enableTranslate,
       enableZoom: ctrl.enableZoom,
       enableTilt: ctrl.enableTilt,
-      enableLook: ctrl.enableLook
+      enableLook: ctrl.enableLook,
+      enableCollisionDetection: ctrl.enableCollisionDetection
     };
 
     // Disable default controls
@@ -111,6 +112,9 @@
     ctrl.enableZoom = false;
     ctrl.enableTilt = false;
     ctrl.enableLook = false;
+    // Cesium keeps the camera ~1 m above the terrain, also where the terrain is
+    // clipped (a hall below the street): the floor logic here owns the height
+    ctrl.enableCollisionDetection = false;
 
     // Fresh frame clock and walker state
     _lastFrame = 0;
@@ -156,6 +160,7 @@
     ctrl.enableZoom = true;
     ctrl.enableTilt = true;
     ctrl.enableLook = true;
+    ctrl.enableCollisionDetection = savedController ? savedController.enableCollisionDetection : true;
     savedController = null;
 
     // Exit pointer lock
