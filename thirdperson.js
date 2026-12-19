@@ -30,8 +30,9 @@
   var MODEL_URL = 'model/Cesium_Man.glb';
 
   // Camera offset (Unreal: TargetArmLength=300, CapsuleHalfHeight=96cm)
-  var CAM_BEHIND = 1.8;           // meters behind character
-  var CAM_ABOVE = 1.0;            // pivot at head height
+  var CAM_BEHIND = 4.0;           // metres from the pivot when third person starts
+  var CAM_ABOVE = 1.6;            // pivot at head height
+  var CAM_PITCH = Cesium.Math.toRadians(-20);
   var MIN_DISTANCE = 1.5;
   var MAX_DISTANCE = 15.0;
 
@@ -48,12 +49,15 @@
 
   var active = false;
   var modelPrimitive = null;       // Cesium.Model (Primitive API)
-  var trackingEntity = null;       // lightweight Entity for trackedEntity camera follow
   var charLon = 0;
   var charLat = 0;
   var charHeight = 0;
   var characterHeading = 0;
+  // The camera follows the character by itself (no trackedEntity: Cesium's entity
+  // tracking reset the distance to 26–100 m): heading/pitch from mouse and gamepad,
+  // distance from the wheel, shortened by the spring arm in front of walls
   var orbitHeading = 0;
+  var orbitPitch = CAM_PITCH;
   var orbitDistance = CAM_BEHIND;
   var preRenderListener = null;
   var totalDistance = 0;            // cumulative distance traveled (drives animation)
@@ -85,7 +89,6 @@
     removeModel(viewer);
     totalDistance = 0;
 
-    var pos = Cesium.Cartesian3.fromRadians(charLon, charLat, charHeight);
     console.log('🏃 Loading character at', Cesium.Math.toDegrees(charLon).toFixed(5), Cesium.Math.toDegrees(charLat).toFixed(5), 'h=' + charHeight.toFixed(1));
 
     // Load as Primitive (not Entity) — gives us activeAnimations + animationTime
@@ -116,24 +119,9 @@
       // Set initial modelMatrix
       updateModelMatrix();
 
-      // Create lightweight tracking entity for camera follow
-      trackingEntity = viewer.entities.add({
-        position: pos,
-        point: { pixelSize: 1, color: Cesium.Color.TRANSPARENT }
-      });
-
-      // Position camera and start update loop
-      var camRange = Math.sqrt(CAM_BEHIND * CAM_BEHIND + CAM_ABOVE * CAM_ABOVE);
-      var camPitch = -Math.atan2(CAM_ABOVE, CAM_BEHIND);
-
-      viewer.zoomTo(trackingEntity, new Cesium.HeadingPitchRange(
-        characterHeading, camPitch, camRange
-      )).then(function() {
-        if (!active) return;
-        viewer.trackedEntity = trackingEntity;
-        preRenderListener = viewer.scene.preRender.addEventListener(update);
-        console.log('🏃 Camera locked to character, update loop started');
-      });
+      // Camera follow and update loop
+      if (!preRenderListener) preRenderListener = viewer.scene.preRender.addEventListener(update);
+      console.log('🏃 Camera follows the character, update loop started');
     }).catch(function(err) {
       console.error('Failed to load character model:', err);
     });
@@ -146,10 +134,6 @@
     if (modelPrimitive) {
       viewer.scene.primitives.remove(modelPrimitive);
       modelPrimitive = null;
-    }
-    if (trackingEntity) {
-      viewer.entities.remove(trackingEntity);
-      trackingEntity = null;
     }
   }
 
@@ -169,10 +153,6 @@
     Cesium.Matrix4.multiply(modelMatrix, scale, modelMatrix);
     modelPrimitive.modelMatrix = modelMatrix;
 
-    // Update tracking entity position for camera follow
-    if (trackingEntity) {
-      trackingEntity.position = pos;
-    }
   }
 
   // ========================================================
@@ -284,30 +264,22 @@
       characterHeading = viewer.camera.heading;
     }
     orbitHeading = characterHeading;
+    orbitPitch = CAM_PITCH;
     orbitDistance = CAM_BEHIND;
     totalDistance = 0;
     _lastFrame = 0;
     _tpProbe.last = 0;
     _tpFall.fall = 0;
-    _armWanted = _armSet = null;
-    _armPlaced = false;
+    _armLen = null;
     _armHit = Infinity;
 
     var ch = document.getElementById('fpCrosshair');
     if (ch) ch.style.display = 'none';
 
-    // Exit pointer lock first, then enable orbit controls after lock is fully released
+    // Exit pointer lock; mouse orbit works with the right button or a click (pointer lock)
     if (document.pointerLockElement) {
       try { document.exitPointerLock(); } catch (_) {}
     }
-
-    // Delay enabling SSCC to avoid setPointerCapture conflict with pointer lock release
-    setTimeout(function() {
-      var ctrl = viewer.scene.screenSpaceCameraController;
-      ctrl.enableRotate = true;
-      ctrl.enableZoom = true;
-      ctrl.enableTilt = true;
-    }, 100);
 
     createModel(viewer);
   }
@@ -320,8 +292,7 @@
 
     // No clock multiplier manipulation needed — we never touch it
 
-    // Stop tracking and restore FP camera controls
-    viewer.trackedEntity = undefined;
+    // Release the follow camera and restore FP camera controls
     viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
     var ctrl = viewer.scene.screenSpaceCameraController;
     ctrl.enableRotate = false;
@@ -370,7 +341,7 @@
     var now = performance.now();
     var dt = _lastFrame ? Math.min(Math.max((now - _lastFrame) / 1000, 0), 0.1) : 1 / 60;
     _lastFrame = now;
-    var exclude = [modelPrimitive, trackingEntity];
+    var exclude = [modelPrimitive];
 
     var vel = fp.velocity;
     var isSprint = fp.isSprinting && fp.isSprinting();
@@ -378,7 +349,7 @@
     var speed = fp.config.moveSpeed * (isSprint ? fp.config.sprintMultiplier : 1.0) * dt;
 
     // --- 1. Camera forward heading ---
-    var camHeading = viewer.camera.heading;
+    var camHeading = orbitHeading;
 
     // --- 2. Move character based on input ---
     var fwd = vel.forward;
@@ -453,85 +424,59 @@
     // --- 4. Update model + tracking entity ---
     updateModelMatrix();
 
-    // --- 5. Ensure tracked ---
-    if (trackingEntity && viewer.trackedEntity !== trackingEntity) {
-      viewer.trackedEntity = trackingEntity;
-    }
-
     // --- 6. Gamepad right stick → orbit camera around character ---
     var gpIn = fp.gpInput;
     if (gpIn) {
-      if (gpIn.lookX !== 0) {
-        viewer.camera.rotateRight(gpIn.lookX * 1.2 * dt);
-      }
-      if (gpIn.lookY !== 0) {
-        viewer.camera.rotateUp(gpIn.lookY * 1.2 * dt);
-      }
+      if (gpIn.lookX !== 0) orbitHeading += gpIn.lookX * 1.2 * dt;
+      if (gpIn.lookY !== 0) orbitPitch = clamp(orbitPitch - gpIn.lookY * 1.2 * dt, PITCH_MIN, PITCH_MAX);
     }
 
-    // --- 7. Spring arm: pull the camera in front of walls between it and the head ---
+    // --- 7. Camera behind the head; spring arm pulls it in front of walls ---
     springArm(viewer, exclude);
 
     // Animation is driven by totalDistance via animationTime callback — no clock manipulation needed
   }
 
   // ========================================================
-  // SPRING ARM (camera collision)
+  // SPRING ARM (camera follow + collision)
   // ========================================================
   //
-  // The tracked camera sits at camera.position in the character's frame. A ray
-  // from the head toward the camera (~10x/sec) finds walls in between; the arm
-  // is shortened to just before the hit and grows back to the length the user
-  // zoomed to once the view is clear.
+  // Each frame the camera looks at the head from orbitHeading/orbitPitch at
+  // the arm length. A ray from the head toward the camera (~10x/sec) finds
+  // walls in between; the arm is shortened to just before the hit at once and
+  // grows back to orbitDistance gently once the view is clear.
 
+  var PITCH_MIN = Cesium.Math.toRadians(-80);
+  var PITCH_MAX = Cesium.Math.toRadians(30);
   var ARM_PROBE_MS = 100;
   var ARM_MARGIN = 0.3;      // m in front of the hit
   var ARM_MIN = 0.6;         // m — never closer to the head
-  var ARM_START = 4.0;       // m behind the character when third person starts
-  var ARM_START_PITCH = Cesium.Math.toRadians(-20);
-  var _armPlaced = false;
   var _armRay = new Cesium.Ray();
   var _armLast = 0;
   var _armHit = Infinity;    // distance head → obstacle along the arm
-  var _armWanted = null;     // the user's arm length
-  var _armSet = null;        // the arm length we set last
+  var _armLen = null;        // current arm length
+  var _enu = new Cesium.Matrix4();
 
   function springArm(viewer, exclude) {
-    var cam = viewer.camera;
-    if (viewer.trackedEntity !== trackingEntity) return;
-    if (!_armPlaced) {
-      // Entity tracking starts the camera ~100 m out (zoomTo's offset is not kept):
-      // place it behind the character once, looking down a little
-      _armPlaced = true;
-      var feet = Cesium.Cartesian3.fromRadians(charLon, charLat, charHeight);
-      cam.lookAtTransform(Cesium.Transforms.eastNorthUpToFixedFrame(feet),
-        new Cesium.HeadingPitchRange(characterHeading, ARM_START_PITCH, ARM_START));
-      _armWanted = _armSet = ARM_START;
-    }
-    var local = cam.position;
-    var len = Cesium.Cartesian3.magnitude(local);
-    if (!(len > 0.01)) return;
-    // The user zoomed (scroll) since our last change: that is the new wanted length
-    if (_armWanted === null || _armSet === null || Math.abs(len - _armSet) > 0.05) _armWanted = len;
-
     var head = Cesium.Cartesian3.fromRadians(charLon, charLat, charHeight + CAM_ABOVE);
+    Cesium.Transforms.eastNorthUpToFixedFrame(head, undefined, _enu);
     var now = Date.now();
     if (now - _armLast > ARM_PROBE_MS) {
       _armLast = now;
-      var toCam = Cesium.Cartesian3.subtract(cam.positionWC, head, new Cesium.Cartesian3());
-      if (Cesium.Cartesian3.magnitudeSquared(toCam) > 1e-6) {
-        Cesium.Cartesian3.clone(head, _armRay.origin);
-        Cesium.Cartesian3.normalize(toCam, _armRay.direction);
-        var hit = viewer.scene.pickFromRay(_armRay, exclude);
-        _armHit = (hit && hit.position) ? Cesium.Cartesian3.distance(head, hit.position) : Infinity;
-      }
+      // Camera side of the head: opposite of the view direction
+      var cp = Math.cos(orbitPitch);
+      var back = new Cesium.Cartesian3(-Math.sin(orbitHeading) * cp, -Math.cos(orbitHeading) * cp, -Math.sin(orbitPitch));
+      Cesium.Matrix4.multiplyByPointAsVector(_enu, back, _armRay.direction);
+      Cesium.Cartesian3.normalize(_armRay.direction, _armRay.direction);
+      Cesium.Cartesian3.clone(head, _armRay.origin);
+      var hit = viewer.scene.pickFromRay(_armRay, exclude);
+      _armHit = (hit && hit.position) ? Cesium.Cartesian3.distance(head, hit.position) : Infinity;
     }
-    var target = Math.min(_armWanted, Math.max(ARM_MIN, _armHit - ARM_MARGIN));
+    var target = Math.min(orbitDistance, Math.max(ARM_MIN, _armHit - ARM_MARGIN));
+    if (_armLen === null) _armLen = target;
     // In at once, out gently
-    var next = target < len ? target : len + (target - len) * 0.15;
-    if (Math.abs(next - len) < 0.005) { _armSet = len; return; }
-    cam.position = Cesium.Cartesian3.multiplyByScalar(local, next / len, new Cesium.Cartesian3());
-    _armSet = next;
+    _armLen = target < _armLen ? target : _armLen + (target - _armLen) * 0.15;
+    viewer.camera.lookAtTransform(_enu, new Cesium.HeadingPitchRange(orbitHeading, orbitPitch, _armLen));
   }
 
   // ========================================================
@@ -549,8 +494,8 @@
 
     if (doOrbit) {
       var sens = 0.005;
-      viewer.camera.rotateRight(e.movementX * sens);
-      viewer.camera.rotateUp(-e.movementY * sens);
+      orbitHeading += e.movementX * sens;
+      orbitPitch = clamp(orbitPitch + e.movementY * sens, PITCH_MIN, PITCH_MAX);
     }
   });
 
