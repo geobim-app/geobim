@@ -290,6 +290,7 @@
     _tpProbe.last = 0;
     _tpFall.fall = 0;
     _armWanted = _armSet = null;
+    _armPlaced = false;
     _armHit = Infinity;
 
     var ch = document.getElementById('fpCrosshair');
@@ -486,6 +487,9 @@
   var ARM_PROBE_MS = 100;
   var ARM_MARGIN = 0.3;      // m in front of the hit
   var ARM_MIN = 0.6;         // m — never closer to the head
+  var ARM_START = 4.0;       // m behind the character when third person starts
+  var ARM_START_PITCH = Cesium.Math.toRadians(-20);
+  var _armPlaced = false;
   var _armRay = new Cesium.Ray();
   var _armLast = 0;
   var _armHit = Infinity;    // distance head → obstacle along the arm
@@ -495,6 +499,15 @@
   function springArm(viewer, exclude) {
     var cam = viewer.camera;
     if (viewer.trackedEntity !== trackingEntity) return;
+    if (!_armPlaced) {
+      // Entity tracking starts the camera ~100 m out (zoomTo's offset is not kept):
+      // place it behind the character once, looking down a little
+      _armPlaced = true;
+      var feet = Cesium.Cartesian3.fromRadians(charLon, charLat, charHeight);
+      cam.lookAtTransform(Cesium.Transforms.eastNorthUpToFixedFrame(feet),
+        new Cesium.HeadingPitchRange(characterHeading, ARM_START_PITCH, ARM_START));
+      _armWanted = _armSet = ARM_START;
+    }
     var local = cam.position;
     var len = Cesium.Cartesian3.magnitude(local);
     if (!(len > 0.01)) return;

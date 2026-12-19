@@ -585,7 +585,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | Third-Person Mode | Animated Cesium_Man character with camera orbit. Press V to toggle. Same pace, floor and gravity as first person. | `thirdperson.js` |
 | Unreal-Style Controls | Character always faces movement direction. No backward walking. | `thirdperson.js` |
 | Player Start | Click any surface (T key) to set spawn point, including rooftops. | `thirdperson.js` |
-| Spring Arm | A ray from the head to the camera (~10x/sec) pulls the camera in front of walls; it moves back out to the zoomed distance when the view is clear. | `thirdperson.js` |
+| Spring Arm | Starts 4 m behind the character, slightly from above. A ray from the head to the camera (~10x/sec) pulls the camera in front of walls; it moves back out to the zoomed distance when the view is clear. | `thirdperson.js` |
 | Xbox Controller | Full gamepad support in both modes. Left stick = move, right stick = look/orbit. | `firstperson.js`, `thirdperson.js` |
 
 ---
