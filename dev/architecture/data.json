@@ -1,6 +1,6 @@
 {
  "generated": "2026-12-19",
- "commit": "791824a",
+ "commit": "740c698",
  "commitDate": "2026-12-19",
  "branch": "feat/manhattan-demo",
  "dirty": true,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 119,
-  "jsLines": 54205,
+  "jsLines": 54240,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 43,

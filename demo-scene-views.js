@@ -21,6 +21,10 @@
  *   screenSpaceError number → tile detail of the scene's models while they are
  *                    loaded (a city at the "Balanced" 3 loads > 1 GB); the
  *                    next quality preset sets it back
+ *   clipTerrain      [[lon, lat], ...] → cuts the terrain inside this polygon
+ *                    (interiors below the ground), as a polygon of the Clip
+ *                    tool, so it is listed and removable there; the next demo
+ *                    scene takes it away again
  *
  * Nothing is saved: the views are not saved views, the detail is no setting.
  */
@@ -31,6 +35,7 @@
 
   var block = null;
   var views = [];
+  var clipId = null;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
@@ -143,12 +148,42 @@
     if (window.lucide) lucide.createIcons({ nameAttr: 'data-lucide', node: block });
   }
 
-  document.addEventListener('geobim:demo-loading', removeBlock);
+  // Terrain cut through the Clip tool's polygon list (clipping.js): pushed with a
+  // placeholder entity, because that list keeps polygons and entities index-aligned
+  function removeClip() {
+    if (clipId === null) return;
+    var c = BimViewer.clipping;
+    if (c && c.polygons.some(function(p) { return p.id === clipId; }) && typeof BimViewer.removeClippingPolygon === 'function') {
+      BimViewer.removeClippingPolygon(clipId);
+    }
+    clipId = null;
+  }
+
+  function applyClip(ring) {
+    removeClip();
+    var c = BimViewer.clipping;
+    if (!c || !Array.isArray(ring) || ring.length < 3 || typeof BimViewer.applyClipping !== 'function') return;
+    var points = ring.filter(function(p) { return Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])); })
+      .map(function(p) { return Cesium.Cartesian3.fromDegrees(Number(p[0]), Number(p[1]), 0); });
+    if (points.length < 3) return;
+    clipId = Date.now();
+    c.polygons.push({ id: clipId, points: points, timestamp: new Date() });
+    c.entities.push(BimViewer.viewer.entities.add({ id: 'demo_scene_clip_' + clipId }));
+    BimViewer.applyClipping();
+    if (typeof BimViewer.updateClippingPolygonList === 'function') BimViewer.updateClippingPolygonList();
+    if (typeof BimViewer.updateClippingPolygonCount === 'function') BimViewer.updateClippingPolygonCount();
+  }
+
+  document.addEventListener('geobim:demo-loading', function() {
+    removeBlock();
+    removeClip();
+  });
 
   document.addEventListener('geobim:demo-loaded', function(e) {
     var d = e.detail || {};
     var web = d.web || {};
     applyDetail(d.scene || {}, web.screenSpaceError);
+    applyClip(web.clipTerrain);
     renderBlock(d.box, Array.isArray(web.views) ? web.views.filter(function(v) { return v && v.name && (isPoint(v.target) || isPoint(v.eye)); }) : []);
   });
 
