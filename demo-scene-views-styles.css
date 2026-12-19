@@ -69,3 +69,5 @@
 @media (max-width: 768px), (pointer: coarse) {
   .demo-view { min-height: 44px; }
 }
+
+.demo-views-list + .demo-views-label { margin-top: var(--space-xs); }

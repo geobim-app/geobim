@@ -349,6 +349,7 @@
         "views": [
           {
             "name": "Empire State Building",
+            "group": "Landmarks",
             "target": [
               -73.9857541,
               40.7484395,
@@ -360,6 +361,7 @@
           },
           {
             "name": "Chrysler Building",
+            "group": "Landmarks",
             "target": [
               -73.9753454,
               40.7516468,
@@ -371,6 +373,7 @@
           },
           {
             "name": "One Vanderbilt",
+            "group": "Landmarks",
             "target": [
               -73.9785497,
               40.7529732,
@@ -382,6 +385,7 @@
           },
           {
             "name": "Grand Central Terminal",
+            "group": "Landmarks",
             "target": [
               -73.9772202,
               40.7527291,
@@ -393,6 +397,7 @@
           },
           {
             "name": "NY Public Library",
+            "group": "Landmarks",
             "target": [
               -73.9822502,
               40.7532032,
@@ -404,6 +409,7 @@
           },
           {
             "name": "St Patrick's Cathedral",
+            "group": "Landmarks",
             "target": [
               -73.9761787,
               40.758556,
@@ -415,6 +421,7 @@
           },
           {
             "name": "30 Rockefeller Plaza",
+            "group": "Landmarks",
             "target": [
               -73.9796673,
               40.7591587,
@@ -426,6 +433,7 @@
           },
           {
             "name": "432 Park Avenue",
+            "group": "Landmarks",
             "target": [
               -73.9717768,
               40.7615357,
@@ -437,6 +445,7 @@
           },
           {
             "name": "Guggenheim",
+            "group": "Landmarks",
             "target": [
               -73.9588821,
               40.7830311,
@@ -448,6 +457,7 @@
           },
           {
             "name": "Woolworth Building",
+            "group": "Landmarks",
             "target": [
               -74.0083383,
               40.7124619,
@@ -459,6 +469,7 @@
           },
           {
             "name": "One World Trade Center",
+            "group": "Landmarks",
             "target": [
               -74.0131754,
               40.7130091,
@@ -470,6 +481,7 @@
           },
           {
             "name": "Brooklyn Bridge",
+            "group": "Landmarks",
             "target": [
               -73.9974769,
               40.7065865,
@@ -481,6 +493,7 @@
           },
           {
             "name": "Statue of Liberty",
+            "group": "Landmarks",
             "target": [
               -74.0445193,
               40.6892311,
@@ -489,6 +502,258 @@
             "heading": 310,
             "pitch": -8,
             "range": 120
+          },
+          {
+            "name": "Woolworth · mosaic lobby",
+            "group": "Interiors",
+            "eye": [
+              -74.0081894,
+              40.7123782,
+              -21.28
+            ],
+            "heading": 350.8,
+            "pitch": 68.1,
+            "source": "woolworth: Beneath the crossing cupola"
+          },
+          {
+            "name": "Woolworth · Marble Hall",
+            "group": "Interiors",
+            "eye": [
+              -74.0082378,
+              40.7124139,
+              -21.21
+            ],
+            "heading": 302.3,
+            "pitch": 26.2,
+            "source": "woolworth: Marble Hall staircase and Irving Bank clock"
+          },
+          {
+            "name": "Chrysler · lobby",
+            "group": "Interiors",
+            "eye": [
+              -73.975414,
+              40.7516521,
+              -17.82
+            ],
+            "heading": 298.2,
+            "pitch": 11.2,
+            "source": "chrysler: Concourse looking toward Lexington"
+          },
+          {
+            "name": "Chrysler · ceiling mural",
+            "group": "Interiors",
+            "eye": [
+              -73.9755631,
+              40.7517143,
+              -17.78
+            ],
+            "heading": 299.1,
+            "pitch": 61.5,
+            "source": "chrysler: Lexington mural and crown panel"
+          },
+          {
+            "name": "NYPL · Rose Reading Room",
+            "group": "Interiors",
+            "eye": [
+              -73.9826389,
+              40.7531537,
+              9.22
+            ],
+            "heading": 209.0,
+            "pitch": -0.0,
+            "source": "nypl: Rose Main Reading Room"
+          },
+          {
+            "name": "Guggenheim · rotunda",
+            "group": "Interiors",
+            "eye": [
+              -73.9589366,
+              40.78299,
+              1.57
+            ],
+            "heading": 195.1,
+            "pitch": 74.8,
+            "source": "gugfix: Rotunda court"
+          },
+          {
+            "name": "Guggenheim · ramp",
+            "group": "Interiors",
+            "eye": [
+              -73.9590082,
+              40.782843,
+              10.09
+            ],
+            "heading": 30.1,
+            "pitch": 15.3,
+            "source": "gugfix: Middle ramp toward the core"
+          },
+          {
+            "name": "Rainbow Room · dome",
+            "group": "Interiors",
+            "eye": [
+              -73.9791156,
+              40.7589003,
+              224.7
+            ],
+            "heading": 86.9,
+            "pitch": 23.4,
+            "source": "rainbow: Under the silver-leaf dome"
+          },
+          {
+            "name": "Rainbow Room · dance floor",
+            "group": "Interiors",
+            "eye": [
+              -73.9790943,
+              40.7588564,
+              224.66
+            ],
+            "heading": 36.1,
+            "pitch": 10.0,
+            "source": "rainbow: South aisle across the compass rose"
+          },
+          {
+            "name": "SUMMIT · Transcendence",
+            "group": "Interiors",
+            "eye": [
+              -73.9787017,
+              40.7528953,
+              308.0
+            ],
+            "heading": 127.6,
+            "pitch": 21.0,
+            "source": "summit: Transcendence 1 | double-height mirrors"
+          },
+          {
+            "name": "SUMMIT · Affinity orbs",
+            "group": "Interiors",
+            "eye": [
+              -73.9786428,
+              40.7530663,
+              307.97
+            ],
+            "heading": 103.4,
+            "pitch": 7.5,
+            "source": "summit: Affinity | suspended silver orbs"
+          },
+          {
+            "name": "Edge · Skyline Bar",
+            "group": "Interiors",
+            "eye": [
+              -74.0008507,
+              40.753826,
+              311.78
+            ],
+            "heading": 311.5,
+            "pitch": 0.0,
+            "source": "edge: Edge 100 | panorama and Skyline Bar"
+          },
+          {
+            "name": "Peak · dining room",
+            "group": "Interiors",
+            "eye": [
+              -74.0008992,
+              40.753907,
+              317.15
+            ],
+            "heading": 269.9,
+            "pitch": 0.7,
+            "source": "edge: Peak 101 | dining room and chandelier"
+          },
+          {
+            "name": "Steinway Hall · rotunda",
+            "group": "Interiors",
+            "eye": [
+              -73.977789,
+              40.764768,
+              -12.0
+            ],
+            "heading": 49.7,
+            "pitch": 13.8,
+            "source": "steinway: Rotunda from southwest"
+          },
+          {
+            "name": "Central Park Tower · bar",
+            "group": "Interiors",
+            "eye": [
+              -73.9809599,
+              40.7664981,
+              299.81
+            ],
+            "heading": 31.2,
+            "pitch": -0.6,
+            "source": "centralpark: Bar lounge - diamond parquet toward the park"
+          },
+          {
+            "name": "One57 · Onyx Ballroom",
+            "group": "Interiors",
+            "eye": [
+              -73.9790116,
+              40.7656913,
+              -3.35
+            ],
+            "heading": 29.1,
+            "pitch": 6.3,
+            "source": "one57: Onyx Ballroom | toward mirrored screen"
+          },
+          {
+            "name": "432 Park · dining room",
+            "group": "Interiors",
+            "eye": [
+              -73.9719096,
+              40.7618473,
+              32.09
+            ],
+            "heading": 118.7,
+            "pitch": 12.1,
+            "source": "park432: Crystal cascades"
+          },
+          {
+            "name": "53 W 53 · lap pool",
+            "group": "Interiors",
+            "eye": [
+              -73.9782038,
+              40.7616122,
+              22.54
+            ],
+            "heading": 308.3,
+            "pitch": 1.8,
+            "source": "west53: 53 West 53 / Lap pool and west living wall"
+          },
+          {
+            "name": "3 WTC · lobby",
+            "group": "Interiors",
+            "eye": [
+              -74.0120746,
+              40.7111789,
+              -27.81
+            ],
+            "heading": 175.7,
+            "pitch": 14.9,
+            "source": "wtc3: Gehry copper fish and Rosenquist mural"
+          },
+          {
+            "name": "4 WTC · lobby",
+            "group": "Interiors",
+            "eye": [
+              -74.0123166,
+              40.7104752,
+              -27.74
+            ],
+            "heading": 54.0,
+            "pitch": 17.5,
+            "source": "wtc4: Greenwich gallery Â· below the titanium arc"
+          },
+          {
+            "name": "Empire State · Suite 4205",
+            "group": "Interiors",
+            "eye": [
+              -73.985842,
+              40.7483588,
+              143.58
+            ],
+            "heading": 293.4,
+            "pitch": -1.7,
+            "source": "suite: Suite 4205"
           }
         ]
       }
