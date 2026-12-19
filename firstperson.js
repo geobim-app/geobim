@@ -7,8 +7,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 //
 // Shortcut: G to toggle first-person mode
-// WASD movement, Q/E up/down, Shift=sprint, Mouse look, Gamepad
-// Terrain clamping with configurable eye height
+// WASD walks horizontally (m/s, frame-rate independent), Q flies up,
+// E sinks and lands, Shift=sprint, Mouse look, Gamepad.
+// Floor: model surfaces (pickFromRay) and terrain where it is not clipped;
+// steps up to 0.5 m are walked, larger drops are fallen (gravity).
 //
 // Based on prototype: github.com/christof2304/firstperson
 // Tested with CesiumJS 1.145
@@ -56,14 +58,12 @@
   // ========================================================
 
   var config = {
-    moveSpeed: 4.0,              // direct speed (like original repo: 8.0)
+    moveSpeed: 2.0,              // m/s walking (Shift: x sprintMultiplier)
     sprintMultiplier: 3.0,
     mouseSensitivity: 0.003,
     eyeHeight: 1.7,
     terrainClamp: true,
-    tileClampInterval: 300,      // ms — pickFromRay for 3D tiles (~3x/sec)
-    gamepadMoveSpeed: 6.0,       // direct gamepad speed
-    gamepadSensitivity: 0.025,
+    gamepadSensitivity: 0.025,   // rad per 1/60 s at full stick
     gamepadDeadzone: 0.15,
     collision: false,            // off by default — causes stutter
     collisionRadius: 0.35
@@ -111,6 +111,12 @@
     ctrl.enableZoom = false;
     ctrl.enableTilt = false;
     ctrl.enableLook = false;
+
+    // Fresh frame clock and walker state
+    _lastFrame = 0;
+    flying = false;
+    _fpFall.fall = 0;
+    _fpProbe.last = 0;
 
     // Capture current orientation
     look.heading = viewer.camera.heading;
@@ -531,7 +537,17 @@
   // PER-FRAME UPDATE
   // ========================================================
 
+  // Seconds since the last frame, capped so a stalled tab does not jump
+  var _lastFrame = 0;
+  function frameSeconds() {
+    var now = performance.now();
+    var dt = _lastFrame ? (now - _lastFrame) / 1000 : 1 / 60;
+    _lastFrame = now;
+    return clamp(dt, 0, 0.1);
+  }
+
   function update() {
+    var dt = frameSeconds();
     processGamepad();
     if (!active) return;
 
@@ -554,9 +570,10 @@
     var targetUp    = Math.abs(gpInput.up)       > Math.abs(kbUp)    ? gpInput.up      : kbUp;
 
     var isSprint = keys.sprint || gpInput.sprint;
-    var speed = config.moveSpeed * (isSprint ? config.sprintMultiplier : 1.0);
+    // moveSpeed is metres per second: the step scales with the frame time,
+    // so the pace is the same at 30, 60 or 144 fps
+    var step = config.moveSpeed * (isSprint ? config.sprintMultiplier : 1.0) * dt;
 
-    // Direct input — no velocity lerp (like original cesiumfirstperson repo)
     velocity.forward = targetFwd;
     velocity.right   = targetRight;
     velocity.up      = targetUp;
@@ -564,8 +581,8 @@
     // --- Gamepad right stick → look (1st person only) ---
     var isTP = window.BimThirdPerson && BimThirdPerson.isActive();
     if (!isTP && (gpInput.lookX !== 0 || gpInput.lookY !== 0)) {
-      look.heading += gpInput.lookX * config.gamepadSensitivity;
-      look.pitch += gpInput.lookY * config.gamepadSensitivity;
+      look.heading += gpInput.lookX * config.gamepadSensitivity * 60 * dt;
+      look.pitch += gpInput.lookY * config.gamepadSensitivity * 60 * dt;
       look.pitch = clamp(look.pitch, -Math.PI * 0.49, Math.PI * 0.49);
       viewer.camera.setView({
         orientation: { heading: look.heading, pitch: look.pitch, roll: 0 }
@@ -575,68 +592,137 @@
     // In third-person: only calculate velocity, don't move camera
     if (isTP) return;
 
-    // --- Apply movement to camera (1st person only) ---
-    // Direct movement like original cesiumfirstperson repo — no collision gate
-    if (velocity.forward !== 0) viewer.camera.moveForward(velocity.forward * speed);
-    if (velocity.right !== 0)   viewer.camera.moveRight(velocity.right * speed);
-    if (velocity.up !== 0)      viewer.camera.moveUp(velocity.up * speed);
+    // --- Walk: forward/right stay horizontal whatever the pitch; Q/E move vertically ---
+    var cam = viewer.camera;
+    var up = localUp(viewer);
+    if (velocity.forward !== 0 && horizontalize(cam.direction, up, _walkFwd) &&
+        canMove(viewer, 'moveForward', velocity.forward)) {
+      cam.move(_walkFwd, velocity.forward * step);
+    }
+    if (velocity.right !== 0 && horizontalize(cam.right, up, _walkRight) &&
+        canMove(viewer, 'moveRight', velocity.right)) {
+      cam.move(_walkRight, velocity.right * step);
+    }
+    if (velocity.up !== 0) {
+      cam.move(up, velocity.up * step);
+      // Q lifts off (no gravity while flying); E sinks and lands on the floor
+      if (velocity.up > 0) flying = true;
+    }
 
-    // Terrain clamping (cheap globe.getHeight + throttled pickFromRay for 3D tiles)
     if (config.terrainClamp) {
-      clampToTerrain(viewer);
+      clampToTerrain(viewer, dt);
     }
   }
 
   // ========================================================
-  // TERRAIN CLAMPING
+  // FLOOR — model surfaces first, terrain only where it is not cut away
   // ========================================================
   //
-  // Two-tier approach:
-  //   1. globe.getHeight() every frame — FREE, already computed for rendering
-  //   2. pickFromRay() for 3D tiles — EXPENSIVE, throttled to ~3x/sec
-  //
+  // The floor is the highest surface at most STEP_UP above the feet: a
+  // throttled pickFromRay down from there (3D tiles, models) and the globe
+  // height (free, every frame) unless the terrain is clipped at that spot
+  // (clipping.js polygons, e.g. a demo scene's cut over a building whose
+  // floors lie below the street). Terrain above the head no longer lifts
+  // the walker out of a basement. Drops larger than STEP_UP are fallen,
+  // not snapped.
 
+  var STEP_UP = 0.5;        // m — stairs and kerbs are walked, higher is a wall
+  var GRAVITY = 9.81;       // m/s²
+  var FLOOR_PROBE_MS = 120; // pickFromRay interval (~8x/sec)
+
+  var _walkFwd = new Cesium.Cartesian3();
+  var _walkRight = new Cesium.Cartesian3();
   var _clampRay = new Cesium.Ray();
-  var _lastTileClamp = 0;
-  var _tileFloorHeight = null;
+  var flying = false;
 
-  function clampToTerrain(viewer) {
-    var carto = Cesium.Cartographic.fromCartesian(viewer.camera.position);
-
-    // --- Tier 1: globe.getHeight() — free, every frame ---
-    var globeH = viewer.scene.globe.getHeight(carto);
-    var bestFloor = (globeH !== undefined && isFinite(globeH)) ? globeH : terrainHeight;
-
-    // --- Tier 2: pickFromRay for 3D tiles — throttled ---
-    var now = Date.now();
-    if (now - _lastTileClamp > config.tileClampInterval) {
-      _lastTileClamp = now;
-      var up = localUp(viewer);
-      var down = Cesium.Cartesian3.negate(up, new Cesium.Cartesian3());
-      Cesium.Cartesian3.clone(viewer.camera.position, _clampRay.origin);
-      Cesium.Cartesian3.clone(down, _clampRay.direction);
-      var result = viewer.scene.pickFromRay(_clampRay);
-      if (result && result.position) {
-        var hitCarto = Cesium.Cartographic.fromCartesian(result.position);
-        if (isFinite(hitCarto.height)) {
-          _tileFloorHeight = hitCarto.height;
-        }
+  // Point-in-polygon in longitude/latitude (radians); fine for site-sized polygons
+  function insideRing(lon, lat, ring) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var a = ring[i], b = ring[j];
+      if ((a.latitude > lat) !== (b.latitude > lat) &&
+          lon < (b.longitude - a.longitude) * (lat - a.latitude) / (b.latitude - a.latitude) + a.longitude) {
+        inside = !inside;
       }
     }
-    if (_tileFloorHeight !== null && _tileFloorHeight > bestFloor) {
-      bestFloor = _tileFloorHeight;
+    return inside;
+  }
+
+  var _ringCache = { key: '', rings: [] };
+  function terrainClippedAt(viewer, carto) {
+    var cp = viewer.scene.globe.clippingPolygons;
+    var c = window.BimViewer && BimViewer.clipping;
+    if (!cp || !cp.enabled || !c || !c.polygons || !c.polygons.length) return false;
+    var key = c.polygons.map(function(p) { return p.id; }).join(',');
+    if (key !== _ringCache.key) {
+      _ringCache.key = key;
+      _ringCache.rings = c.polygons.map(function(p) {
+        return (p.points || []).map(function(pt) { return Cesium.Cartographic.fromCartesian(pt); });
+      });
     }
+    var inside = _ringCache.rings.some(function(r) { return r.length > 2 && insideRing(carto.longitude, carto.latitude, r); });
+    return cp.inverse ? !inside : inside;
+  }
 
-    terrainHeight = bestFloor;
+  // Highest floor at lon/lat no higher than feet + STEP_UP, or null.
+  // probe: { last: 0, height: null } keeps the throttled ray result per caller.
+  function floorBelow(viewer, lon, lat, feet, probe, exclude) {
+    var carto = new Cesium.Cartographic(lon, lat, 0);
+    var best = null;
+    var globeH = viewer.scene.globe.show ? viewer.scene.globe.getHeight(carto) : undefined;
+    if (globeH !== undefined && isFinite(globeH) && globeH <= feet + STEP_UP && !terrainClippedAt(viewer, carto)) {
+      best = globeH;
+    }
+    var now = Date.now();
+    if (now - probe.last > FLOOR_PROBE_MS) {
+      probe.last = now;
+      probe.height = null;
+      var from = Cesium.Cartesian3.fromRadians(lon, lat, feet + STEP_UP);
+      Cesium.Cartesian3.clone(from, _clampRay.origin);
+      Cesium.Cartesian3.negate(Cesium.Cartesian3.normalize(from, _clampRay.direction), _clampRay.direction);
+      var hit = viewer.scene.pickFromRay(_clampRay, exclude);
+      if (hit && hit.position) {
+        var h = Cesium.Cartographic.fromCartesian(hit.position).height;
+        if (isFinite(h)) probe.height = h;
+      }
+    }
+    if (probe.height !== null && probe.height <= feet + STEP_UP && (best === null || probe.height > best)) {
+      best = probe.height;
+    }
+    return best;
+  }
 
-    // Enforce minimum height — smooth lerp to ground
-    var targetH = terrainHeight + config.eyeHeight;
-    var diff = targetH - carto.height;
-    if (diff > 0) {
-      var newH = (diff < 0.05) ? targetH : carto.height + diff * 0.5;
-      viewer.camera.position = Cesium.Cartesian3.fromRadians(
-        carto.longitude, carto.latitude, newH
-      );
+  // New feet height: steps are followed smoothly, drops are fallen with gravity.
+  // state: { fall: m/s } per walker.
+  function settle(feet, floor, dt, state) {
+    if (floor === null) { state.fall = 0; return feet; }
+    if (feet < floor) { state.fall = 0; return feet + (floor - feet) * Math.min(1, dt * 15); }
+    if (feet - floor <= STEP_UP && state.fall === 0) {
+      return feet - (feet - floor) * Math.min(1, dt * 15);
+    }
+    state.fall = Math.min(state.fall + GRAVITY * dt, 50);
+    var next = feet - state.fall * dt;
+    if (next <= floor) { state.fall = 0; return floor; }
+    return next;
+  }
+
+  var _fpProbe = { last: 0, height: null };
+  var _fpFall = { fall: 0 };
+
+  function clampToTerrain(viewer, dt) {
+    var carto = Cesium.Cartographic.fromCartesian(viewer.camera.position);
+    var feet = carto.height - config.eyeHeight;
+    var floor = floorBelow(viewer, carto.longitude, carto.latitude, feet, _fpProbe);
+    if (floor === null) return;
+    terrainHeight = floor;
+    if (flying) {
+      // Free flight after Q; landing when E brings the feet down to the floor
+      if (feet <= floor + 0.05) { flying = false; _fpFall.fall = 0; }
+      else return;
+    }
+    var newFeet = settle(feet, floor, dt || 1 / 60, _fpFall);
+    if (Math.abs(newFeet - feet) > 1e-4) {
+      viewer.camera.position = Cesium.Cartesian3.fromRadians(carto.longitude, carto.latitude, newFeet + config.eyeHeight);
     }
   }
 
@@ -778,7 +864,7 @@
         '</div>' +
       '</div>' +
       '<div class="fp-body">' +
-        '<div class="fp-row"><label>Speed</label><input type="range" id="fpSpeed" min="1" max="20" step="0.5" value="' + config.moveSpeed + '" oninput="BimFirstPerson.setMoveSpeed(+this.value)"><span class="fp-val" id="fpSpeedVal">' + config.moveSpeed + '</span></div>' +
+        '<div class="fp-row"><label>Speed (m/s)</label><input type="range" id="fpSpeed" min="0.5" max="20" step="0.5" value="' + config.moveSpeed + '" oninput="BimFirstPerson.setMoveSpeed(+this.value)"><span class="fp-val" id="fpSpeedVal">' + config.moveSpeed + '</span></div>' +
         '<div class="fp-row"><label>Sensitivity</label><input type="range" id="fpSens" min="1" max="100" value="30" oninput="BimFirstPerson.setSensitivity(+this.value)"><span class="fp-val" id="fpSensVal">30</span></div>' +
         '<div class="fp-row"><label>Eye Height</label><input type="number" id="fpEyeH" min="0.5" max="10" step="0.1" value="' + config.eyeHeight + '" onchange="BimFirstPerson.setEyeHeight(+this.value)"><span style="font-size:10px;color:rgba(255,255,255,0.3);">m</span></div>' +
         '<div class="fp-row"><label>Terrain Clamp</label><input type="checkbox" id="fpClamp" ' + (config.terrainClamp ? 'checked' : '') + ' onchange="BimFirstPerson.setTerrainClamp(this.checked)"></div>' +
@@ -869,7 +955,10 @@
     gpInput: gpInput,
     isSprinting: function() { return keys.sprint || gpInput.sprint; },
     canMove: canMove,
-    clampToTerrain: clampToTerrain
+    clampToTerrain: clampToTerrain,
+    floorBelow: floorBelow,
+    settle: settle,
+    STEP_UP: STEP_UP
   };
 
 })();

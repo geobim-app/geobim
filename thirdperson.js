@@ -36,12 +36,11 @@
   var MAX_DISTANCE = 15.0;
 
   // Character Movement
-  var WALK_SPEED = 0.10;          // meters/frame at 60fps ≈ 6 m/s
-  var SPRINT_MULTIPLIER = 2.5;
+  // Walking pace and sprint come from first person (BimFirstPerson.config, m/s)
   var ANIM_STRIDE_LENGTH = 4.0;   // meters per walk cycle — higher = slower step frequency
 
   // Rotation (Unreal: RotationRate=(0,540,0), OrientRotationToMovement=true)
-  var ROTATION_RATE = 0.50;       // lerp factor per frame — snappy turn toward movement
+  var ROTATION_RATE = 0.50;       // share of the turn per 1/60 s — snappy turn toward movement
 
   // ========================================================
   // STATE
@@ -57,8 +56,6 @@
   var orbitHeading = 0;
   var orbitDistance = CAM_BEHIND;
   var preRenderListener = null;
-  var lastTileClampTime = 0;
-  var lastTileHeight = null;
   var totalDistance = 0;            // cumulative distance traveled (drives animation)
 
   // Player Start (spawn point)
@@ -289,6 +286,11 @@
     orbitHeading = characterHeading;
     orbitDistance = CAM_BEHIND;
     totalDistance = 0;
+    _lastFrame = 0;
+    _tpProbe.last = 0;
+    _tpFall.fall = 0;
+    _armWanted = _armSet = null;
+    _armHit = Infinity;
 
     var ch = document.getElementById('fpCrosshair');
     if (ch) ch.style.display = 'none';
@@ -355,14 +357,24 @@
   // PER-FRAME UPDATE
   // ========================================================
 
+  var _lastFrame = 0;
+  var _tpProbe = { last: 0, height: null };
+  var _tpFall = { fall: 0 };
+
   function update() {
     var viewer = getViewer();
     var fp = getFP();
     if (!viewer || !fp || !active || !modelPrimitive) return;
 
+    var now = performance.now();
+    var dt = _lastFrame ? Math.min(Math.max((now - _lastFrame) / 1000, 0), 0.1) : 1 / 60;
+    _lastFrame = now;
+    var exclude = [modelPrimitive, trackingEntity];
+
     var vel = fp.velocity;
     var isSprint = fp.isSprinting && fp.isSprinting();
-    var speed = WALK_SPEED * (isSprint ? SPRINT_MULTIPLIER : 1.0);
+    // Same pace as first person (m/s), independent of the frame rate
+    var speed = fp.config.moveSpeed * (isSprint ? fp.config.sprintMultiplier : 1.0) * dt;
 
     // --- 1. Camera forward heading ---
     var camHeading = viewer.camera.heading;
@@ -381,7 +393,7 @@
       var diff = worldHeading - characterHeading;
       while (diff > Math.PI) diff -= 2 * Math.PI;
       while (diff < -Math.PI) diff += 2 * Math.PI;
-      characterHeading += diff * ROTATION_RATE;
+      characterHeading += diff * (1 - Math.pow(1 - ROTATION_RATE, dt * 60));
 
       // Move in character's facing direction
       var moveMag = Math.min(Math.sqrt(fwd * fwd + right * right), 1.0);
@@ -401,7 +413,7 @@
         Cesium.Cartesian3.normalize(moveDir3D, moveDir3D);
 
         var ray = new Cesium.Ray(charCartesian, moveDir3D);
-        var hit = viewer.scene.pickFromRay(ray);
+        var hit = viewer.scene.pickFromRay(ray, exclude);
         if (hit && hit.position) {
           var hitDist = Cesium.Cartesian3.distance(charCartesian, hit.position);
           if (hitDist > 0.15 && hitDist < 0.35 + dist) {
@@ -416,7 +428,7 @@
           var aheadPos = Cesium.Cartesian3.add(charCartesian, aheadOffset, new Cesium.Cartesian3());
           var downDir = Cesium.Cartesian3.negate(localUp, new Cesium.Cartesian3());
           var edgeRay = new Cesium.Ray(aheadPos, downDir);
-          var edgeHit = viewer.scene.pickFromRay(edgeRay);
+          var edgeHit = viewer.scene.pickFromRay(edgeRay, exclude);
           if (edgeHit && edgeHit.position) {
             var floorDist = Cesium.Cartesian3.distance(aheadPos, edgeHit.position);
             if (floorDist > 3.0) blocked = true;
@@ -433,49 +445,9 @@
       }
     }
 
-    // --- 3. Floor clamping (terrain + throttled 3D tile raycast) ---
-    var carto = Cesium.Cartographic.fromRadians(charLon, charLat);
-    var terrainH = viewer.scene.globe.getHeight(carto);
-    var bestFloor = (terrainH !== undefined && isFinite(terrainH)) ? terrainH : charHeight;
-
-    // Terrain slightly ahead in movement direction (prevents sinking on slopes)
-    if (moving) {
-      var aheadDist = 0.5;
-      var aheadLat = charLat + (aheadDist * Math.cos(characterHeading)) / 6378137.0;
-      var aheadLon = charLon + (aheadDist * Math.sin(characterHeading)) / (6378137.0 * Math.cos(charLat));
-      var aheadH = viewer.scene.globe.getHeight(Cesium.Cartographic.fromRadians(aheadLon, aheadLat));
-      if (aheadH !== undefined && isFinite(aheadH) && aheadH > bestFloor) {
-        bestFloor = aheadH;
-      }
-    }
-
-    // 3D tile raycast (throttled ~8x/sec)
-    var now = Date.now();
-    if (now - lastTileClampTime > 120) {
-      lastTileClampTime = now;
-      var feetProbe = Cesium.Cartesian3.fromRadians(charLon, charLat, charHeight + 1.0);
-      var feetUp = Cesium.Cartesian3.normalize(feetProbe, new Cesium.Cartesian3());
-      var feetDown = Cesium.Cartesian3.negate(feetUp, new Cesium.Cartesian3());
-      var floorRay = new Cesium.Ray(feetProbe, feetDown);
-      var floorHit = viewer.scene.pickFromRay(floorRay);
-      if (floorHit && floorHit.position) {
-        var tileH = Cesium.Cartographic.fromCartesian(floorHit.position).height;
-        if (isFinite(tileH)) {
-          lastTileHeight = tileH;
-        }
-      }
-    }
-    if (lastTileHeight !== null && lastTileHeight > bestFloor) {
-      bestFloor = lastTileHeight;
-    }
-
-    // Smooth height transition
-    var heightDiff = bestFloor - charHeight;
-    if (Math.abs(heightDiff) < 0.02) {
-      charHeight = bestFloor;
-    } else {
-      charHeight += heightDiff * 0.5;
-    }
+    // --- 3. Floor: model surfaces, terrain only where not clipped; steps and falls ---
+    var floor = fp.floorBelow(viewer, charLon, charLat, charHeight, _tpProbe, exclude);
+    charHeight = fp.settle(charHeight, floor, dt, _tpFall);
 
     // --- 4. Update model + tracking entity ---
     updateModelMatrix();
@@ -489,14 +461,64 @@
     var gpIn = fp.gpInput;
     if (gpIn) {
       if (gpIn.lookX !== 0) {
-        viewer.camera.rotateRight(gpIn.lookX * 0.02);
+        viewer.camera.rotateRight(gpIn.lookX * 1.2 * dt);
       }
       if (gpIn.lookY !== 0) {
-        viewer.camera.rotateUp(gpIn.lookY * 0.02);
+        viewer.camera.rotateUp(gpIn.lookY * 1.2 * dt);
       }
     }
 
+    // --- 7. Spring arm: pull the camera in front of walls between it and the head ---
+    springArm(viewer, exclude);
+
     // Animation is driven by totalDistance via animationTime callback — no clock manipulation needed
+  }
+
+  // ========================================================
+  // SPRING ARM (camera collision)
+  // ========================================================
+  //
+  // The tracked camera sits at camera.position in the character's frame. A ray
+  // from the head toward the camera (~10x/sec) finds walls in between; the arm
+  // is shortened to just before the hit and grows back to the length the user
+  // zoomed to once the view is clear.
+
+  var ARM_PROBE_MS = 100;
+  var ARM_MARGIN = 0.3;      // m in front of the hit
+  var ARM_MIN = 0.6;         // m — never closer to the head
+  var _armRay = new Cesium.Ray();
+  var _armLast = 0;
+  var _armHit = Infinity;    // distance head → obstacle along the arm
+  var _armWanted = null;     // the user's arm length
+  var _armSet = null;        // the arm length we set last
+
+  function springArm(viewer, exclude) {
+    var cam = viewer.camera;
+    if (viewer.trackedEntity !== trackingEntity) return;
+    var local = cam.position;
+    var len = Cesium.Cartesian3.magnitude(local);
+    if (!(len > 0.01)) return;
+    // The user zoomed (scroll) since our last change: that is the new wanted length
+    if (_armWanted === null || _armSet === null || Math.abs(len - _armSet) > 0.05) _armWanted = len;
+
+    var head = Cesium.Cartesian3.fromRadians(charLon, charLat, charHeight + CAM_ABOVE);
+    var now = Date.now();
+    if (now - _armLast > ARM_PROBE_MS) {
+      _armLast = now;
+      var toCam = Cesium.Cartesian3.subtract(cam.positionWC, head, new Cesium.Cartesian3());
+      if (Cesium.Cartesian3.magnitudeSquared(toCam) > 1e-6) {
+        Cesium.Cartesian3.clone(head, _armRay.origin);
+        Cesium.Cartesian3.normalize(toCam, _armRay.direction);
+        var hit = viewer.scene.pickFromRay(_armRay, exclude);
+        _armHit = (hit && hit.position) ? Cesium.Cartesian3.distance(head, hit.position) : Infinity;
+      }
+    }
+    var target = Math.min(_armWanted, Math.max(ARM_MIN, _armHit - ARM_MARGIN));
+    // In at once, out gently
+    var next = target < len ? target : len + (target - len) * 0.15;
+    if (Math.abs(next - len) < 0.005) { _armSet = len; return; }
+    cam.position = Cesium.Cartesian3.multiplyByScalar(local, next / len, new Cesium.Cartesian3());
+    _armSet = next;
   }
 
   // ========================================================

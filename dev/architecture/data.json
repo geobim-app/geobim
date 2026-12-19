@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-15",
- "commit": "43870e0",
- "commitDate": "2026-12-15",
- "branch": "main",
+ "generated": "2026-12-19",
+ "commit": "4e332dd",
+ "commitDate": "2026-12-18",
+ "branch": "fix/walk-mode",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 2,
+ "unreleased": 6,
  "cesium": "1.147",
  "counts": {
   "scripts": 113,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 118,
-  "jsLines": 54037,
+  "jsLines": 54148,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 42,
@@ -1127,10 +1127,14 @@
   },
   {
    "id": "unreleased",
-   "title": "2 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "6 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Architekturseite aus dem Repo",
+    "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",
+    "Walk-Modus: Tempo, Boden und Kamera",
+    "Punktwolken in Gauß-Krüger landen nicht mehr vertauscht",
+    "SSRF über Weiterleitungen im WMS-Redirect-Resolver geschlossen",
     "`.claude/` nicht mehr ausgeliefert"
    ]
   }
