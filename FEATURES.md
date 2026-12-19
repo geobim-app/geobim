@@ -330,6 +330,7 @@ the credit is rendered. Links must remain active and clickable per the license.
 | 4 Performance Presets | Performance, Balanced, Quality, Ultra — control SSAO (Quality and up), shadows (map size 2048/4096), LOD, tile cache, anti-aliasing, render resolution. | `core.js` |
 | Start Preset | Starts in Balanced; phones and tablets (touch as primary pointer, no hover) start in Performance. A preset picked in Settings is remembered per browser. The Settings dropdown shows the active preset. | `core.js`, `ui-settings-section.js` |
 | Render Resolution | Render pixels per CSS pixel follow `devicePixelRatio` up to a cap per preset: Performance 1.0 (CSS pixels, as before), Balanced 1.5, Quality/Ultra 2. Follows a move to another monitor and browser zoom; fixed point-cloud point sizes keep their on-screen size. | `render-resolution.js`, `pointcloud.js` |
+| Adaptive AO | The SSAO bias follows the camera height: the preset's or the slider's value below 20 m, rising to 0.7 at 150 m. From the air, facades show no stripes from recessed windows and depth noise; close up, corners and contact shading stay as before. | `ao-adaptive.js` |
 | Tileset-Level Settings | `maximumScreenSpaceError`, `cacheBytes` / `maximumCacheOverflowBytes`, `skipLevelOfDetail`, `cullRequestsWhileMoving`, `preloadWhenHidden`, `dynamicScreenSpaceError` applied per tileset. | `core.js` |
 | Google 3D Tiles Protection | `skipLevelOfDetail` forced false for Google tiles to prevent black crack artifacts. | `core.js` |
 | New Asset Auto-Config | Newly loaded tilesets — Ion assets and server models — receive the current performance preset, environment map and IBL settings. | `core.js` |
@@ -528,6 +529,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `guest-no-ion.js` | Guests without Cesium ion (open terrain, open base maps, Nominatim search) |
 | `core.js` | Viewer initialization, asset loading, performance presets, Google/OSM, globe controls |
 | `render-resolution.js` | Render resolution per performance preset (`devicePixelRatio`, HiDPI screens) |
+| `ao-adaptive.js` | SSAO bias by camera height: preset/slider value near the ground, 0.7 from 150 m up (no stripes on facades from the air) |
 | `features.js` | IFC/Revit filtering, element selection, property display, saved views, silhouette |
 | `hideFeatures.js` | Click-to-hide individual elements with undo |
 | `comments.js` | Point and area annotations with Firestore CRUD |
