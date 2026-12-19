@@ -24,6 +24,10 @@
  *   wea              {model: id, replace: [folder]} → wind turbine shadow
  *                    study (wea-scene.js): the WEA turbine instead of the
  *                    "replace" models; if it can't load, those come back
+ *   views, screenSpaceError → demo-scene-views.js (camera stops, tile detail)
+ *
+ * Events on document: "geobim:demo-loading" and "geobim:demo-loaded"
+ * (detail: {id, scene, web, box}), for modules that add extras of their own.
  */
 (function() {
   'use strict';
@@ -150,6 +154,7 @@
     closeExtras();
     setCredits(null);
     var web = scene.web || {};
+    emit('geobim:demo-loading', scene, web);
     var copy = JSON.parse(JSON.stringify(scene));
     delete copy.web;
     // Shadow study: the WEA turbine replaces the scene's static turbine models
@@ -172,6 +177,13 @@
       ? 'Demo "' + title(scene) + '" loaded — ' + problems.length + ' item(s) not available'
       : 'Demo loaded: ' + title(scene), problems.length ? 'warning' : 'success');
     if (problems.length) console.warn('Demo scene problems:', problems);
+    emit('geobim:demo-loaded', scene, web);
+  }
+
+  function emit(name, scene, web) {
+    try {
+      document.dispatchEvent(new CustomEvent(name, { detail: { id: scene.id, scene: scene, web: web, box: box } }));
+    } catch (e) { console.warn('Demo scenes: ' + name + ' handler failed', e); }
   }
 
   // ------------------------------------------------------------------

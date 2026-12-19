@@ -161,6 +161,9 @@ conventions for contributors are in [CLAUDE.md](CLAUDE.md).
   Deutscher Wetterdienst via Bright Sky; Merendree reality mesh by erkki.bartczak, Geomatics Research
   Group, KU Leuven (CC BY 4.0); Medical-Dental test files by buildingSMART International (CC BY 4.0);
   terrain DGM1 © Bayerische Vermessungsverwaltung (CC BY 4.0); further IFC 4.3 models by geoBIM.
+  Manhattan: [Manhattan in IFC](https://github.com/louistrue/manhattan-ifc) by Louis True and the
+  Manhattan IFC contributors (CC BY 4.0, database ODbL 1.0; © OpenStreetMap contributors, NYC Open Data,
+  MTA, Digital Reality Lab, Metron3D, Acediscovery), converted to 3D Tiles in 103 cells.
   Full credits appear in the viewer under *Data attribution*.
 - **Terrain and maps:** Mapterhorn and its sources, BKG (TopPlusOpen, basemap.de, GCG2016), Bayerische
   Vermessungsverwaltung, swisstopo (swissBUILDINGS3D), Esri, Cesium ion.

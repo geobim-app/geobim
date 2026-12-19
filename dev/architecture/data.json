@@ -1,24 +1,24 @@
 {
- "generated": "2026-12-16",
- "commit": "1aaf19a",
- "commitDate": "2026-12-16",
- "branch": "staging-next-light",
+ "generated": "2026-12-19",
+ "commit": "8663642",
+ "commitDate": "2026-12-18",
+ "branch": "staging-next-manhattan",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 22,
+ "unreleased": 26,
  "cesium": "1.148.1",
  "counts": {
-  "scripts": 117,
-  "local": 110,
+  "scripts": 118,
+  "local": 111,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 122,
-  "jsLines": 55551,
+  "jsFiles": 125,
+  "jsLines": 55694,
   "endpoints": 19,
   "apiHelpers": 7,
-  "css": 46,
-  "stylesheets": 39
+  "css": 47,
+  "stylesheets": 40
  },
  "groups": [
   {
@@ -190,9 +190,9 @@
    "id": 9,
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
-   "count": 19,
+   "count": 20,
    "from": 76,
-   "to": 94,
+   "to": 95,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -208,6 +208,7 @@
     "scenes-share.js",
     "share-comments-host.js",
     "demo-scenes.js",
+    "demo-scene-views.js",
     "model-link.js",
     "view-flights.js",
     "wea-shadow.js",
@@ -220,8 +221,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 95,
-   "to": 101,
+   "from": 96,
+   "to": 102,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -237,8 +238,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 102,
-   "to": 104,
+   "from": 103,
+   "to": 105,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -250,8 +251,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 105,
-   "to": 113,
+   "from": 106,
+   "to": 114,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -269,8 +270,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 4,
-   "from": 114,
-   "to": 117,
+   "from": 115,
+   "to": 118,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -815,6 +816,12 @@
    "group": 9
   },
   {
+   "file": "demo-scene-views.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
    "file": "model-link.js",
    "local": true,
    "v": true,
@@ -1035,7 +1042,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.319,
+ "largestShare": 0.318,
  "rules": [
   {
    "n": 1,
@@ -1116,7 +1123,7 @@
  "findings": [
   {
    "id": "module-reference",
-   "title": "35 von 110 lokalen Skripten fehlen in der Module Reference",
+   "title": "35 von 111 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1158,9 +1165,11 @@
   },
   {
    "id": "unreleased",
-   "title": "22 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "26 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Rhino-Plugin-Tokens für Mitglieder",
+    "Demo-Szene „Manhattan in IFC“ mit Ansichten der Landmarken",
     "Architekturseite aus dem Repo",
     "swissBUILDINGS3D als 3D-Layer",
     "Demo-Szene „Wind Turbine“ mit WEA-Schattenanalyse",
@@ -1182,6 +1191,8 @@
     "WEA „Buildings“ für Gäste",
     "Punktwolken: EDL im Modus „Fixed Size“ und Schatten",
     "Upload aus anderen Web-Apps per Token: Preflight bekam 401",
+    "Punktwolken in Gauß-Krüger landen nicht mehr vertauscht",
+    "SSRF über Weiterleitungen im WMS-Redirect-Resolver geschlossen",
     "`.claude/` nicht mehr ausgeliefert"
    ]
   }

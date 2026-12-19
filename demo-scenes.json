@@ -311,6 +311,187 @@
         ],
         "schedule": "Siegtalbruecke_4D"
       }
+    },
+    {
+      "version": 1,
+      "id": 1007,
+      "name": "Demo: Manhattan in IFC (252,414 elements)",
+      "modified": "2026.12.19-14.00.00",
+      "cameraLongitudeLatitudeHeight": {
+        "x": -73.98951,
+        "y": 40.74049,
+        "z": 420.3
+      },
+      "cameraYaw": -61.0,
+      "cameraPitch": -12.0,
+      "assets": [
+        {
+          "ionAssetId": -997315840,
+          "name": "Demo: Manhattan in IFC",
+          "type": "3DTILES",
+          "bVisible": true,
+          "localPath": "model/Manhattan_IFC/tileset.json"
+        }
+      ],
+      "basemap": "WorldTerrain",
+      "imageryAssetId": 2,
+      "terrainAssetId": 1,
+      "solarTime": 14.0,
+      "month": 6,
+      "day": 21,
+      "terrain": "mapterhorn",
+      "webBasemap": "esri-imagery",
+      "web": {
+        "credits": [
+          "Manhattan IFC by Louis True and contributors (github.com/louistrue/manhattan-ifc), CC BY 4.0, database ODbL 1.0; converted to 3D Tiles in 103 cells. © OpenStreetMap contributors, NYC Open Data, MTA, Digital Reality Lab, Metron3D, Acediscovery (CC BY 4.0)"
+        ],
+        "screenSpaceError": 12,
+        "views": [
+          {
+            "name": "Empire State Building",
+            "target": [
+              -73.9857541,
+              40.7484395,
+              199.9
+            ],
+            "heading": 30,
+            "pitch": -12,
+            "range": 723
+          },
+          {
+            "name": "Chrysler Building",
+            "target": [
+              -73.9753454,
+              40.7516468,
+              139.4
+            ],
+            "heading": 45,
+            "pitch": -12,
+            "range": 512
+          },
+          {
+            "name": "One Vanderbilt",
+            "target": [
+              -73.9785497,
+              40.7529732,
+              197.0
+            ],
+            "heading": 119,
+            "pitch": -12,
+            "range": 693
+          },
+          {
+            "name": "Grand Central Terminal",
+            "target": [
+              -73.9772202,
+              40.7527291,
+              2.3
+            ],
+            "heading": 29,
+            "pitch": -30,
+            "range": 169
+          },
+          {
+            "name": "NY Public Library",
+            "target": [
+              -73.9822502,
+              40.7532032,
+              8.9
+            ],
+            "heading": 299,
+            "pitch": -30,
+            "range": 200
+          },
+          {
+            "name": "St Patrick's Cathedral",
+            "target": [
+              -73.9761787,
+              40.758556,
+              39.1
+            ],
+            "heading": 119,
+            "pitch": -60,
+            "range": 300
+          },
+          {
+            "name": "30 Rockefeller Plaza",
+            "target": [
+              -73.9796673,
+              40.7591587,
+              115.7
+            ],
+            "heading": 299,
+            "pitch": -15,
+            "range": 416
+          },
+          {
+            "name": "432 Park Avenue",
+            "target": [
+              -73.9717768,
+              40.7615357,
+              194.4
+            ],
+            "heading": 30,
+            "pitch": -12,
+            "range": 682
+          },
+          {
+            "name": "Guggenheim",
+            "target": [
+              -73.9588821,
+              40.7830311,
+              19.6
+            ],
+            "heading": 119,
+            "pitch": -30,
+            "range": 120
+          },
+          {
+            "name": "Woolworth Building",
+            "target": [
+              -74.0083383,
+              40.7124619,
+              97.3
+            ],
+            "heading": 299,
+            "pitch": -20,
+            "range": 450
+          },
+          {
+            "name": "One World Trade Center",
+            "target": [
+              -74.0131754,
+              40.7130091,
+              242.9
+            ],
+            "heading": 20,
+            "pitch": -10,
+            "range": 876
+          },
+          {
+            "name": "Brooklyn Bridge",
+            "target": [
+              -73.9974769,
+              40.7065865,
+              10.1
+            ],
+            "heading": 20,
+            "pitch": -22,
+            "range": 1500
+          },
+          {
+            "name": "Statue of Liberty",
+            "target": [
+              -74.0445193,
+              40.6892311,
+              41.9
+            ],
+            "heading": 310,
+            "pitch": -8,
+            "range": 120
+          }
+        ]
+      }
     }
   ]
 }
