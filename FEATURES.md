@@ -229,7 +229,7 @@
 | Dynamic Lighting | Sun-based shadows with globe lighting, dynamic atmosphere, and time-of-day control. | `lighting.js` |
 | Time Presets | Dawn, Morning, Noon, Afternoon, Sunset, Dusk, Night, Midnight. | `lighting.js` |
 | Time Animation | Animate sun position with adjustable speed multiplier. | `lighting.js` |
-| Shadow Quality | Soft shadows, normal offset; max distance (500–2000 m), map size (2048/4096) and bias per preset — Dynamic Lighting keeps the preset's values. | `lighting.js`, `core.js` |
+| Shadow Quality | Soft shadows, normal offset; max distance (500–2000 m) and map size (2048/4096) per preset — Dynamic Lighting keeps the preset's values. Bias raised for city-scale tilesets (normal offset 0.3 m, depth bias 0.0003), so lit facades show no stripes (shadow acne). | `lighting.js`, `core.js` |
 | Shadow Intensity | Adjustable darkness (0–1). Default 0.4. | `lighting.js` |
 | Sun Intensity | Adjustable brightness, 1.0 default (also with dynamic lighting); PBR Neutral tone mapping prevents overexposure on white BIM surfaces. | `core.js`, `lighting.js` |
 | IBL (Dynamic) | Reflections and diffuse light from the CesiumJS environmentMapManager (sky and atmosphere around the model), both follow sun position and time of day. Sun at intensity 1.0. | `ibl.js`, `core.js` |

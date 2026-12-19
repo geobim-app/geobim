@@ -71,8 +71,7 @@ const CONFIG = {
         preloadWhenHidden: false,
         preloadFlightDestinations: false,
         dynamicScreenSpaceError: false,
-        shadowMaxDistance: 500.0,
-        shadowBias: 0.005
+        shadowMaxDistance: 500.0
       },
 
       BALANCED: {
@@ -95,8 +94,7 @@ const CONFIG = {
         preloadWhenHidden: true,
         preloadFlightDestinations: false,
         dynamicScreenSpaceError: true,
-        shadowMaxDistance: 1000.0,
-        shadowBias: 0.003
+        shadowMaxDistance: 1000.0
       },
 
       QUALITY: {
@@ -123,8 +121,7 @@ const CONFIG = {
         ssaoLengthCap: 0.07,
         ssaoDirectionCount: 8,
         ssaoStepCount: 32,
-        shadowMaxDistance: 2000.0,
-        shadowBias: 0.002
+        shadowMaxDistance: 2000.0
       },
 
       ULTRA: {
@@ -151,8 +148,7 @@ const CONFIG = {
         ssaoLengthCap: 0.07,
         ssaoDirectionCount: 16,
         ssaoStepCount: 32,
-        shadowMaxDistance: 2000.0,
-        shadowBias: 0.001
+        shadowMaxDistance: 2000.0
       },
       CINEMATIC: {
         name: 'Cinematic',
@@ -180,7 +176,6 @@ const CONFIG = {
         ssaoDirectionCount: 16,
         ssaoStepCount: 32,
         shadowMaxDistance: 2000.0,
-        shadowBias: 0.001,
         enableCinematicPostFX: true
       }
     }
@@ -667,6 +662,7 @@ const BimViewer = {
       scene.shadowMap.normalOffset = true;
       scene.shadowMap.softShadows = true;
       scene.shadowMap.maximumDistance = 1000.0;
+      BimViewer.applyShadowBias(scene);
       console.log('✅ Shadow quality configured (normalOffset, softShadows, maxDist: 1000m)');
 
       // Helper to adjust sun intensity (called by lighting.js)
@@ -734,6 +730,21 @@ const BimViewer = {
       this.updateStatus(`Initialization failed: ${error.message}`, 'error');
       throw error;
     }
+  },
+
+  // Shadow acne (diagonal stripes on lit facades): Cesium's model bias
+  // (normal offset 0.1, depth bias 0.00002) is tuned for single objects and
+  // too small for city-scale tilesets, where a shadow texel spans decimetres.
+  // There is no public API; ShadowMap reads _primitiveBias every frame. The
+  // depth bias grows with distance in Cesium's shader, the normal offset is
+  // in metres (times 1 - N·L). Checked on Manhattan from 230 m and 70 m and
+  // inside Grand Central: stripes gone, no light leaking indoors.
+  // (scene.shadowMap.bias, set here before 2026-12-19, does not exist in Cesium.)
+  applyShadowBias(scene) {
+    const bias = scene && scene.shadowMap && scene.shadowMap._primitiveBias;
+    if (!bias) return;
+    bias.normalOffsetScale = 0.3;
+    bias.depthBias = 0.0003;
   },
 
   initCamera() {
@@ -2572,7 +2583,7 @@ const BimViewer = {
     if (settings.enableShadows) {
       scene.shadowMap.normalOffset = true;
       scene.shadowMap.softShadows = true;
-      scene.shadowMap.bias = settings.shadowBias || 0.001;
+      BimViewer.applyShadowBias(scene);
     }
 
     // Re-apply IBL after performance settings change
