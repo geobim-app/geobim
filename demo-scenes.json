@@ -757,6 +757,139 @@
           }
         ]
       }
+    },
+    {
+      "version": 1,
+      "id": 1008,
+      "name": "Demo: Grand Central Terminal (Manhattan in IFC, full detail)",
+      "modified": "2026.12.19-16.00.00",
+      "cameraLongitudeLatitudeHeight": {
+        "x": -73.979533,
+        "y": 40.751853,
+        "z": 57.4
+      },
+      "cameraYaw": -29.4,
+      "cameraPitch": -12.1,
+      "assets": [
+        {
+          "ionAssetId": -289075826,
+          "name": "Demo: Grand Central Terminal",
+          "type": "3DTILES",
+          "bVisible": true,
+          "localPath": "model/Grand_Central_IFC/tileset.json"
+        }
+      ],
+      "basemap": "WorldTerrain",
+      "imageryAssetId": 2,
+      "terrainAssetId": 1,
+      "solarTime": 14.0,
+      "month": 6,
+      "day": 21,
+      "terrain": "mapterhorn",
+      "webBasemap": "esri-imagery",
+      "web": {
+        "credits": [
+          "Grand Central from Manhattan IFC by Louis True and contributors (github.com/louistrue/manhattan-ifc), CC BY 4.0, database ODbL 1.0; Grand-Central, Street-to-station and Grand-Central-Clock merged, 2,144 elements. © OpenStreetMap contributors, NYC Open Data, MTA (CC BY 4.0)"
+        ],
+        "screenSpaceError": 2,
+        "clipTerrain": [
+          [
+            -73.9780241,
+            40.7526296
+          ],
+          [
+            -73.9769537,
+            40.7521659
+          ],
+          [
+            -73.9763557,
+            40.7529643
+          ],
+          [
+            -73.9774261,
+            40.753428
+          ]
+        ],
+        "views": [
+          {
+            "name": "From the west balcony",
+            "group": "Main Concourse",
+            "eye": [
+              -73.9775062,
+              40.753048,
+              -10.91
+            ],
+            "heading": 119.7,
+            "pitch": 4.0
+          },
+          {
+            "name": "Information booth clock",
+            "group": "Main Concourse",
+            "eye": [
+              -73.9770034,
+              40.7528821,
+              -15.0
+            ],
+            "heading": 270.6,
+            "pitch": 14.7
+          },
+          {
+            "name": "Celestial ceiling",
+            "group": "Main Concourse",
+            "eye": [
+              -73.9775165,
+              40.7530525,
+              -10.91
+            ],
+            "heading": 119.7,
+            "pitch": 28.7
+          },
+          {
+            "name": "From the east stairs",
+            "group": "Main Concourse",
+            "eye": [
+              -73.976887,
+              40.7526554,
+              -10.9
+            ],
+            "heading": 316.4,
+            "pitch": 2.5
+          },
+          {
+            "name": "Vanderbilt Hall",
+            "group": "42nd Street side",
+            "eye": [
+              -73.9775952,
+              40.7526926,
+              -13.91
+            ],
+            "heading": 119.7,
+            "pitch": 3.9
+          },
+          {
+            "name": "42nd Street facade",
+            "group": "42nd Street side",
+            "eye": [
+              -73.978037,
+              40.7518394,
+              -12.91
+            ],
+            "heading": 37.3,
+            "pitch": 23.1
+          },
+          {
+            "name": "Glory of Commerce",
+            "group": "42nd Street side",
+            "eye": [
+              -73.9776702,
+              40.752147,
+              12.39
+            ],
+            "heading": 29.7,
+            "pitch": 23.4
+          }
+        ]
+      }
     }
   ]
 }
