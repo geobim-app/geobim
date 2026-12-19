@@ -208,7 +208,7 @@
 | Demo Scenes | The 7 demo scenes of geoBIM Desktop (Unreal `Demo/DemoScenes.json`) in the Scenes panel for everyone, guests included: wind turbine, Merendree as built vs as designed, Deichbrücke swing bridge, hollow box girder, medical-dental clinic (5 disciplines), iTwin station, Siegtalbrücke 4D. Read-only (never saved), open terrain and Esri imagery. | `demo-scenes.js`, `demo-scenes.json` |
 | Demo Extras | Merendree opens in Split View (as built left, as designed right), Siegtalbrücke with the construction schedule (4D) bar, the hollow box girder with the alignment section. Switching scenes closes them. | `demo-scenes.js` |
 | Demo Credits | Model credits (CC BY 4.0, from the Desktop `CREDITS.txt`) under the list and in "Data attribution". | `demo-scenes.js` |
-| Demo Manhattan | "Manhattan in IFC" (louistrue/manhattan-ifc, IFC4X3, 252,414 elements) as a web-only demo scene: the whole island in 103 cells of 2 km, starting on the Midtown skyline. A "Views" list under the demo scenes flies to 13 landmarks (Empire State, Chrysler, One Vanderbilt, Grand Central, NY Public Library, St Patrick's, 30 Rockefeller Plaza, 432 Park Avenue, Guggenheim, Woolworth, One World Trade Center, Brooklyn Bridge, Statue of Liberty). The scene sets the tile detail of its model to 12 ("Balanced" 3 would load well over 1 GB); the next quality preset sets it back. Credits: Louis True and contributors, CC BY 4.0 / ODbL. | `demo-scene-views.js`, `demo-scenes.json` |
+| Demo Manhattan | "Manhattan in IFC" (louistrue/manhattan-ifc, IFC4X3, 252,414 elements) as a web-only demo scene: the whole island in 103 cells of 2 km, starting on the Midtown skyline. A "Views" list under the demo scenes flies to 13 landmarks (Empire State, Chrysler, One Vanderbilt, Grand Central, NY Public Library, St Patrick's, 30 Rockefeller Plaza, 432 Park Avenue, Guggenheim, Woolworth, One World Trade Center, Brooklyn Bridge, Statue of Liberty). A second group "Interiors" puts the camera inside 21 modelled rooms, taken from the project's own render cameras (Woolworth mosaic lobby, NYPL Rose Main Reading Room, Guggenheim rotunda, Rainbow Room, SUMMIT, Edge, Steinway Hall and more). The scene sets the tile detail of its model to 12 ("Balanced" 3 would load well over 1 GB); the next quality preset sets it back. Credits: Louis True and contributors, CC BY 4.0 / ODbL. | `demo-scene-views.js`, `demo-scenes.json` |
 | Demo Models | Folders in `model/` with the Desktop demo names, listed in `guest-models.json` (server data, not in git). | `model/` |
 
 ---
@@ -519,7 +519,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `owner-session.js` | Owner session cookie for `model/` |
 | `plugin-tokens.js` | Rhino plugin tokens in the Account panel (create, copy once, revoke) |
 | `model-link.js` | `?model=<folder>` link: loads a server model after sign-in and flies to it |
-| `demo-scene-views.js` | Demo scene extras `views` (camera stops listed under the demo scenes) and `screenSpaceError` (tile detail of the scene's models) |
+| `demo-scene-views.js` | Demo scene extras `views` (grouped camera stops under the demo scenes: target + distance, or an eye point for interiors) and `screenSpaceError` (tile detail of the scene's models) |
 | `guest-no-ion.js` | Guests without Cesium ion (open terrain, open base maps, Nominatim search) |
 | `core.js` | Viewer initialization, asset loading, performance presets, Google/OSM, globe controls |
 | `render-resolution.js` | Render resolution per performance preset (`devicePixelRatio`, HiDPI screens) |

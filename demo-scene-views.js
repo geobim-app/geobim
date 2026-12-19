@@ -14,7 +14,10 @@
  *   views            [{name, target: [lon, lat, height], heading, pitch, range}]
  *                    → a "Views" list under the demo scenes; a click flies to
  *                    the target (ellipsoidal height, metres) from that heading
- *                    and pitch (degrees) at that distance (metres)
+ *                    and pitch (degrees) at that distance (metres).
+ *                    Or {name, eye: [lon, lat, height], heading, pitch}: the
+ *                    camera itself goes there (interiors). Optional "group"
+ *                    puts a heading over the views that share it.
  *   screenSpaceError number → tile detail of the scene's models while they are
  *                    loaded (a city at the "Balanced" 3 loads > 1 GB); the
  *                    next quality preset sets it back
@@ -64,10 +67,29 @@
     return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
+  function isPoint(a) {
+    return Array.isArray(a) && a.length >= 3 && a.every(function(n) { return isFinite(Number(n)); });
+  }
+
   function flyTo(i) {
     var v = views[i];
     var viewer = BimViewer.viewer;
-    if (!v || !viewer || !Array.isArray(v.target) || v.target.length < 3) return;
+    if (!v || !viewer) return;
+    var duration = reducedMotion() ? 0 : 2.5;
+    if (isPoint(v.eye)) {
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(Number(v.eye[0]), Number(v.eye[1]), Number(v.eye[2])),
+        orientation: {
+          heading: Cesium.Math.toRadians(Number(v.heading) || 0),
+          pitch: Cesium.Math.toRadians(Number(v.pitch) || 0),
+          roll: 0
+        },
+        duration: duration
+      });
+      if (BimViewer.updateStatus) BimViewer.updateStatus('View: ' + v.name);
+      return;
+    }
+    if (!isPoint(v.target)) return;
     var centre = Cesium.Cartesian3.fromDegrees(Number(v.target[0]), Number(v.target[1]), Number(v.target[2]));
     var range = Number(v.range) || 500;
     viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(centre, 1), {
@@ -75,7 +97,7 @@
         Cesium.Math.toRadians(Number(v.heading) || 0),
         Cesium.Math.toRadians(typeof v.pitch === 'number' ? v.pitch : -20),
         range),
-      duration: reducedMotion() ? 0 : 2.5
+      duration: duration
     });
     if (BimViewer.updateStatus) BimViewer.updateStatus('View: ' + v.name);
   }
@@ -92,14 +114,24 @@
     views = list;
     block = document.createElement('div');
     block.className = 'demo-views';
-    block.innerHTML =
-      '<div class="demo-views-label">Views</div>' +
-      '<div class="demo-views-list" role="group" aria-label="Demo scene views">' +
-      list.map(function(v, i) {
-        return '<button type="button" class="demo-view" data-demo-view="' + i + '" title="Fly to ' + esc(v.name) + '">' +
-          '<i data-lucide="focus"></i><span class="demo-view-name">' + esc(v.name) + '</span></button>';
-      }).join('') +
-      '</div>';
+    // One labelled list per group, in the order the groups first appear
+    var groups = [];
+    list.forEach(function(v, i) {
+      var name = v.group ? String(v.group) : 'Views';
+      var g = groups.find(function(x) { return x.name === name; });
+      if (!g) groups.push(g = { name: name, items: [] });
+      g.items.push(i);
+    });
+    block.innerHTML = groups.map(function(g) {
+      return '<div class="demo-views-label">' + esc(g.name) + '</div>' +
+        '<div class="demo-views-list" role="group" aria-label="' + esc(g.name) + '">' +
+        g.items.map(function(i) {
+          var v = list[i];
+          return '<button type="button" class="demo-view" data-demo-view="' + i + '" title="Fly to ' + esc(v.name) + '">' +
+            '<i data-lucide="' + (isPoint(v.eye) ? 'door-open' : 'focus') + '"></i><span class="demo-view-name">' + esc(v.name) + '</span></button>';
+        }).join('') +
+        '</div>';
+    }).join('');
     block.addEventListener('click', function(e) {
       var btn = e.target.closest('[data-demo-view]');
       if (!btn) return;
@@ -117,7 +149,7 @@
     var d = e.detail || {};
     var web = d.web || {};
     applyDetail(d.scene || {}, web.screenSpaceError);
-    renderBlock(d.box, Array.isArray(web.views) ? web.views.filter(function(v) { return v && v.name && v.target; }) : []);
+    renderBlock(d.box, Array.isArray(web.views) ? web.views.filter(function(v) { return v && v.name && (isPoint(v.target) || isPoint(v.eye)); }) : []);
   });
 
   window.BimDemoSceneViews = { flyTo: flyTo };

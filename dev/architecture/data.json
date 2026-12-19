@@ -1,7 +1,7 @@
 {
  "generated": "2026-12-19",
- "commit": "4e332dd",
- "commitDate": "2026-12-18",
+ "commit": "791824a",
+ "commitDate": "2026-12-19",
  "branch": "feat/manhattan-demo",
  "dirty": true,
  "version": "2.1.0",
@@ -13,11 +13,11 @@
   "local": 107,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 118,
-  "jsLines": 54049,
+  "jsFiles": 119,
+  "jsLines": 54205,
   "endpoints": 19,
   "apiHelpers": 7,
-  "css": 42,
+  "css": 43,
   "stylesheets": 37
  },
  "groups": [
@@ -1014,7 +1014,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.317,
+ "largestShare": 0.316,
  "rules": [
   {
    "n": 1,
