@@ -327,7 +327,8 @@
       "webBasemap": "esri-imagery",
       "web": {
         "credits": [
-          "Manhattan IFC by Louis True and contributors (github.com/louistrue/manhattan-ifc), CC BY 4.0, database ODbL 1.0; converted to 3D Tiles in 103 cells. © OpenStreetMap contributors, NYC Open Data, MTA, Digital Reality Lab, Metron3D, Acediscovery (CC BY 4.0)"
+          "[Manhattan IFC](https://github.com/louistrue/manhattan-ifc) by Louis True and contributors: model [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), city database [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Changes by geoBIM: converted to 3D Tiles in 103 cells; the 3D Tiles are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) on request.",
+          "Sources: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), NYC Open Data, MTA (no endorsement by public agencies). Statue of Liberty scan by Metron3D, people scans by Digital Reality Lab (HSRD-100), Glory of Commerce after a photo by Acediscovery, each [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified by the Manhattan IFC contributors."
         ],
         "screenSpaceError": 12,
         "views": [
@@ -773,7 +774,8 @@
       "webBasemap": "esri-imagery",
       "web": {
         "credits": [
-          "Grand Central from Manhattan IFC by Louis True and contributors (github.com/louistrue/manhattan-ifc), CC BY 4.0, database ODbL 1.0; Grand-Central, Street-to-station and Grand-Central-Clock merged, 2,144 elements. © OpenStreetMap contributors, NYC Open Data, MTA (CC BY 4.0)"
+          "Grand Central from [Manhattan IFC](https://github.com/louistrue/manhattan-ifc) by Louis True and contributors: model [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), city database [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Changes by geoBIM: Grand-Central, Street-to-station and Grand-Central-Clock merged (2,144 elements), converted to 3D Tiles; the 3D Tiles are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) on request.",
+          "Sources: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), NYC Open Data, MTA (no endorsement by public agencies). People scans by Digital Reality Lab (HSRD-100), Glory of Commerce after a photo by Acediscovery, each [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified by the Manhattan IFC contributors."
         ],
         "screenSpaceError": 2,
         "clipTerrain": [
