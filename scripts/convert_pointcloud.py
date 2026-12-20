@@ -57,6 +57,9 @@ PY3DTILES = "/opt/py3dtiles/venv/bin/py3dtiles"
 IFC_TILER_PY = "/opt/geobim-tiler/venv/bin/python"
 IFC_TILER = "/opt/geobim-tiler/geobim_tile.py"
 IFC_TILER_MEMORY_GB = "8"
+# CityGML (LoD1/LoD2 buildings) -> 3D Tiles 1.1, same tiles as the IFC tiler
+CITYGML_TILER = "/opt/geobim-tiler/geobim_citygml.py"
+CITYGML_EXT = (".gml", ".citygml")
 # Leave headroom for live Apache/pm2/Docker traffic on the shared 8-core VPS
 # (py3dtiles defaults --jobs to all CPUs).
 CONVERT_JOBS = "4"
@@ -386,6 +389,58 @@ def convert_ifc(job, job_dir, input_path, out_dir, final_dir, slug):
     write_status(job_dir, "done", **done)
 
 
+def convert_citygml(job, job_dir, input_path, out_dir, final_dir, slug):
+    """CityGML upload: run geobim_citygml.py from the tiler. CRS and heights
+    come from the file's srsName; the upload EPSG is only a fallback and the
+    upload position is not used (CityGML is always in map coordinates). One
+    broken building never fails the job (report.json lists it)."""
+    cmd = [
+        "nice", "-n", "10", "ionice", "-c", "2", "-n", "4",
+        IFC_TILER_PY, CITYGML_TILER, input_path,
+        "--out", out_dir,
+        "--name", job.get("name") or slug,
+        "--status-file", os.path.join(job_dir, "status.json"),
+    ]
+    if job.get("epsg_full") or job.get("epsg"):
+        cmd += ["--epsg", str(job.get("epsg_full") or job.get("epsg"))]
+    if job.get("height_datum") in ("auto", "ellipsoid"):
+        cmd += ["--height-datum", job["height_datum"]]
+    with open(os.path.join(job_dir, "convert.log"), "w") as log:
+        result = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT,
+                                env=dict(os.environ, PYTHONUNBUFFERED="1"))
+    if result.returncode != 0:
+        # The tiler's last line says why (e.g. "No building produced geometry" for a
+        # 2D GML such as ALKIS); convert.log itself is not web-reachable.
+        reason = ""
+        try:
+            with open(os.path.join(job_dir, "convert.log"), encoding="utf-8", errors="replace") as f:
+                lines = [ln.strip() for ln in f if ln.strip()]
+            reason = lines[-1][:300] if lines else ""
+        except OSError:
+            pass
+        write_status(job_dir, "error", message=f"CityGML tiler failed: {reason or f'exit code {result.returncode}'}"
+                     + (" - only LoD1/LoD2 buildings are supported" if "No building" in reason else ""))
+        return
+    report = {}
+    try:
+        with open(os.path.join(out_dir, "report.json"), encoding="utf-8") as f:
+            report = json.load(f)
+    except Exception:
+        pass
+    move_to_final(out_dir, final_dir)
+    # Keep the source (model/_staging is not web-reachable), as for IFC
+    if os.path.isfile(input_path):
+        os.replace(input_path, os.path.join(job_dir, "source" + os.path.splitext(input_path)[1].lower()))
+    done = {"tileset": f"model/{slug}/tileset.json",
+            "placement": (report.get("placement") or {}).get("source")}
+    notes = list(report.get("warnings") or [])
+    if report.get("without_geometry"):
+        notes.append(f"{report['without_geometry']} of {report['buildings']} buildings without geometry (see report.json)")
+    if notes:
+        done["warning"] = "; ".join(notes)
+    write_status(job_dir, "done", **done)
+
+
 def ensure_final_free(final_dir):
     """Never replace an existing model. api/pointcloud-upload.php picks a free
     slug, but two jobs can still race for one (both uploaded before either
@@ -487,6 +542,9 @@ def main():
 
         if input_path.lower().endswith(".ifc"):
             convert_ifc(job, job_dir, input_path, out_dir, final_dir, slug)
+            return
+        if input_path.lower().endswith(CITYGML_EXT):
+            convert_citygml(job, job_dir, input_path, out_dir, final_dir, slug)
             return
 
         # py3dtiles only reads .las/.laz/.xyz/.ply — anything else gets

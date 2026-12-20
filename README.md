@@ -19,7 +19,7 @@ IFC models, reality meshes, point clouds and GIS data as OGC 3D Tiles with Cesiu
 terrain, imagery and city models — in the browser, without installation, for engineers, clients,
 authorities and the public.
 
-- **Open formats** — IFC 2x3 / 4 / 4.3 (incl. IfcAlignment), 3D Tiles 1.1, glTF, I3S, LAS/LAZ/E57,
+- **Open formats** — IFC 2x3 / 4 / 4.3 (incl. IfcAlignment), CityGML LoD1/LoD2, 3D Tiles 1.1, glTF, I3S, LAS/LAZ/E57,
   Gaussian splats, GeoJSON, Shapefile, KML, GPX, WMS/WMTS/WFS.
 - **Own IFC tiler** — IFC files are converted on the geoBIM.app server with all property sets and
   their georeferencing (`IfcMapConversion`, `IfcSite`), no Cesium ion needed.
