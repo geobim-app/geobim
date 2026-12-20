@@ -44,13 +44,14 @@
         </div>
 
         <div class="modern-group local-models-upload" data-own-drop>
-          <input type="file" id="pointcloudFileInput" accept=".ifc,.glb,.las,.laz,.e57,.ply" hidden>
+          <input type="file" id="pointcloudFileInput" accept=".ifc,.gml,.citygml,.glb,.las,.laz,.e57,.ply" hidden>
           <button type="button" id="pointcloudDropZone" class="upload-dropzone" aria-describedby="pointcloudDropFormats">
             <span class="upload-dropzone-icon"><i data-lucide="cloud-upload"></i></span>
-            <span class="upload-dropzone-title">Drop IFC, GLB or point cloud here</span>
-            <span class="upload-dropzone-sub">or <span class="upload-dropzone-link">browse files</span> · IFC and point clouds become 3D Tiles</span>
-            <span id="pointcloudDropFormats" class="upload-dropzone-formats" aria-label="Supported formats: IFC, GLB, LAS, LAZ, E57, PLY">
+            <span class="upload-dropzone-title">Drop IFC, CityGML, GLB or point cloud here</span>
+            <span class="upload-dropzone-sub">or <span class="upload-dropzone-link">browse files</span> · IFC, CityGML and point clouds become 3D Tiles</span>
+            <span id="pointcloudDropFormats" class="upload-dropzone-formats" aria-label="Supported formats: IFC, CityGML, GLB, LAS, LAZ, E57, PLY">
               <span class="upload-chip upload-chip-ifc">IFC</span>
+              <span class="upload-chip" title="CityGML 1.0/2.0, LoD1/LoD2 buildings (.gml, .citygml)">CityGML</span>
               <span class="upload-chip">GLB</span>
               <span class="upload-chip">LAS</span>
               <span class="upload-chip">LAZ</span>
@@ -79,6 +80,7 @@
             <details class="local-models-georef">
               <summary><i data-lucide="map-pin"></i><span>Georeferencing</span><span class="upload-optional">optional</span></summary>
               <div class="modern-hint">Georeferenced files place themselves. Otherwise the model lands at Lon/Lat, or at the centre of the view.</div>
+              <div id="pointcloudCityGmlHint" class="modern-hint" hidden>CityGML places itself from its srsName. EPSG only for files without one.</div>
               <div class="upload-georef-grid">
                 <label class="upload-field">
                   <span class="upload-field-label">Longitude</span>
@@ -271,9 +273,10 @@
     const dropZone = document.getElementById('pointcloudDropZone');
     const fileInfo = document.getElementById('pointcloudFileInfo');
     const fileIcon = document.getElementById('pointcloudFileIcon');
-    const UPLOAD_EXT = /\.(ifc|glb|las|laz|e57|ply)$/i;
+    const UPLOAD_EXT = /\.(ifc|gml|citygml|glb|las|laz|e57|ply)$/i;
     const KIND_INFO = {
       ifc:  { icon: 'building-2', label: 'IFC model' },
+      citygml: { icon: 'building', label: 'City model (CityGML LoD1/LoD2)' },
       glb:  { icon: 'box',        label: 'glTF model (GLB) — uploaded as is' },
       las:  { icon: 'scan-line',  label: 'Point cloud (LAS/LAZ)' },
       scan: { icon: 'scan-line',  label: 'Point cloud (E57/PLY)' }
@@ -282,10 +285,12 @@
     // put into fileInput.files on every browser, so it's kept here)
     let selectedFile = null;
 
-    // 'ifc' | 'glb' (no conversion, keeps its materials) | 'las' (LAS/LAZ, may carry a CRS) | 'scan' (E57/PLY, local scans)
+    // 'ifc' | 'citygml' (GML/CityGML, placed by its srsName) | 'glb' (no conversion, keeps its materials)
+    // | 'las' (LAS/LAZ, may carry a CRS) | 'scan' (E57/PLY, local scans)
     const fileKind = name => {
       const ext = (name.split('.').pop() || '').toLowerCase();
-      return ext === 'ifc' ? 'ifc' : ext === 'glb' ? 'glb' : (ext === 'las' || ext === 'laz') ? 'las' : 'scan';
+      return ext === 'ifc' ? 'ifc' : (ext === 'gml' || ext === 'citygml') ? 'citygml' : ext === 'glb' ? 'glb'
+        : (ext === 'las' || ext === 'laz') ? 'las' : 'scan';
     };
     const formatSize = bytes => {
       const mb = bytes / 1024 ** 2;
@@ -316,7 +321,7 @@
     const selectFile = file => {
       if (!file) { resetUploadForm(); return; }
       if (!UPLOAD_EXT.test(file.name)) {
-        showStatus(`${file.name}: not supported — use IFC, GLB, LAS, LAZ, E57 or PLY`, 'error');
+        showStatus(`${file.name}: not supported — use IFC, CityGML, GLB, LAS, LAZ, E57 or PLY`, 'error');
         return;
       }
       selectedFile = file;
@@ -330,11 +335,20 @@
       }
       // Name from the filename; a new file replaces the previous file's name
       if (nameInput) nameInput.value = file.name.replace(UPLOAD_EXT, '');
-      // EPSG applies to IFC and LAS/LAZ, ±0.00 and height datum to IFC only;
-      // a GLB has no CRS: Lon/Lat (or the view centre) place it
-      showField(epsgInput, kind === 'ifc' || kind === 'las');
+      // EPSG applies to IFC, CityGML and LAS/LAZ, ±0.00 to IFC, the height datum
+      // to IFC and CityGML; a GLB has no CRS: Lon/Lat (or the view centre) place it.
+      // CityGML always places itself (srsName), so Lon/Lat are hidden for it.
+      showField(epsgInput, kind === 'ifc' || kind === 'citygml' || kind === 'las');
       showField(refHeightInput, kind === 'ifc');
-      showField(heightDatumSelect, kind === 'ifc');
+      showField(heightDatumSelect, kind === 'ifc' || kind === 'citygml');
+      showField(lonInput, kind !== 'citygml');
+      showField(latInput, kind !== 'citygml');
+      const cityGmlHint = document.getElementById('pointcloudCityGmlHint');
+      if (cityGmlHint) {
+        cityGmlHint.hidden = kind !== 'citygml';
+        const generalHint = cityGmlHint.previousElementSibling;
+        if (generalHint?.classList.contains('modern-hint')) generalHint.hidden = kind === 'citygml';
+      }
       if (form) form.hidden = false;
       if (dropZone) dropZone.hidden = true;
       showStatus('');
@@ -432,7 +446,7 @@
       // pick-ray-onto-globe logic loadGLBAsset() uses). The server only uses
       // it for files without georeferencing; an unloaded globe can return
       // nonsense heights, so those are dropped here.
-      if (!lonText) {
+      if (!lonText && kind !== 'citygml') {
         positionSource = 'view';
         const viewer = BimViewer.viewer;
         const ray = viewer.camera.getPickRay(new Cesium.Cartesian2(viewer.canvas.clientWidth / 2, viewer.canvas.clientHeight / 2));
@@ -458,9 +472,9 @@
           height: height,
           heading: 0,
           positionSource: positionSource,
-          epsg: kind === 'ifc' || kind === 'las' ? (epsgInput?.value || '').trim() || undefined : undefined,
+          epsg: kind === 'ifc' || kind === 'citygml' || kind === 'las' ? (epsgInput?.value || '').trim() || undefined : undefined,
           refHeight: kind === 'ifc' ? (refHeightInput?.value || '').trim().replace(',', '.') || undefined : undefined,
-          heightDatum: kind === 'ifc' && heightDatumSelect?.value === 'ellipsoid' ? 'ellipsoid' : undefined
+          heightDatum: (kind === 'ifc' || kind === 'citygml') && heightDatumSelect?.value === 'ellipsoid' ? 'ellipsoid' : undefined
         });
         // The conversion runs on; its progress shows in the status line
         resetUploadForm();

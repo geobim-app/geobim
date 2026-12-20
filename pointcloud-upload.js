@@ -112,12 +112,13 @@
   // resulting tileset's root.transform (see scripts/convert_pointcloud.py).
   BimViewer.uploadPointCloud = async function(file, opts) {
     opts = opts || {};
-    // opts.kind ('ifc' | 'glb' | 'las' | 'scan') only picks the wording of messages
+    // opts.kind ('ifc' | 'citygml' | 'glb' | 'las' | 'scan') only picks the wording of messages
     const isGlb = opts.kind === 'glb' || /\.glb$/i.test(file.name);
-    const what = isGlb ? 'GLB model' : opts.kind === 'ifc' || /\.ifc$/i.test(file.name) ? 'IFC model' : 'point cloud';
+    const what = isGlb ? 'GLB model' : opts.kind === 'ifc' || /\.ifc$/i.test(file.name) ? 'IFC model'
+      : opts.kind === 'citygml' || /\.(gml|citygml)$/i.test(file.name) ? 'city model' : 'point cloud';
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('name', opts.name || file.name.replace(/\.(las|laz|e57|ply|ifc|glb)$/i, ''));
+    formData.append('name', opts.name || file.name.replace(/\.(las|laz|e57|ply|ifc|gml|citygml|glb)$/i, ''));
     if (opts.lon !== undefined && opts.lon !== null && !isNaN(opts.lon)) {
       formData.append('lon', opts.lon);
       formData.append('lat', opts.lat);

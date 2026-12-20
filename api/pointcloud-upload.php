@@ -16,6 +16,10 @@
 // result replaces model/<slug>/ (or model/<slug>.glb) instead of getting a new
 // one, so the viewer link stays the same while the model is being worked on.
 //
+// CityGML (.gml/.citygml, LoD1/LoD2 buildings) goes the IFC way: the worker
+// runs geobim_citygml.py from the tiler. Its position always comes from the
+// file's srsName (EPSG only as a fallback); lon/lat are not used.
+//
 // GLB (binary glTF 2.0) needs no conversion: it is stored as model/<slug>.glb
 // right away, and lon/lat/height/heading — if sent — become its saved placement
 // in model/placements.json (the entry api/placement-save.php writes; height =
@@ -74,9 +78,10 @@ if (!is_dir($modelDir)) {
 
 $origName = $_FILES['file']['name'];
 $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-if (!in_array($ext, ['las', 'laz', 'e57', 'ply', 'ifc', 'glb'], true)) {
-    fail('Only .las/.laz/.e57/.ply/.ifc/.glb files are supported');
+if (!in_array($ext, ['las', 'laz', 'e57', 'ply', 'ifc', 'glb', 'gml', 'citygml'], true)) {
+    fail('Only .las/.laz/.e57/.ply/.ifc/.gml/.citygml/.glb files are supported');
 }
+$isCityGml = $ext === 'gml' || $ext === 'citygml';
 $isGlb = $ext === 'glb';
 if ($isGlb) {
     // Binary glTF 2.0: magic "glTF", version 2, declared length = file size
@@ -88,7 +93,7 @@ if ($isGlb) {
 }
 
 if ($user['role'] === 'member') {
-    // IFC and point clouds count double: the tiles come on top of the upload
+    // IFC, CityGML and point clouds count double: the tiles come on top of the upload
     $quota = $user['member']['quota_bytes'];
     $used = geobim_dir_bytes($modelDir);
     if ($used + $_FILES['file']['size'] * ($isGlb ? 1 : 2) > $quota) {
@@ -168,9 +173,9 @@ $positionSource = (isset($_POST['position_source']) && $_POST['position_source']
 
 // Optional EPSG code: for LAS/LAZ files whose header carries no CRS (the
 // worker reads the header CRS first and guesses German UTM 32N otherwise), and
-// for IFC files whose georeferencing names no usable CRS. IFC may add a
-// vertical datum: "25832+7837" (UTM 32N + DHHN2016); point clouds use the
-// horizontal part.
+// for IFC files whose georeferencing names no usable CRS, and for CityGML
+// without a usable srsName. IFC and CityGML may add a vertical datum:
+// "25832+7837" (UTM 32N + DHHN2016); point clouds use the horizontal part.
 $epsg = isset($_POST['epsg']) ? preg_replace('/\s+/', '', $_POST['epsg']) : '';
 $epsg = preg_replace('/^EPSG:/i', '', $epsg);
 if ($epsg !== '' && !preg_match('/^\d{4,6}(\+\d{4,5})?$/', $epsg)) {
@@ -184,8 +189,8 @@ if ($refHeight !== null) {
     }
     $refHeight = (float)$refHeight;
 }
-// Optional IFC height datum: 'ellipsoid' = heights in the file are already
-// ellipsoidal (GPS), the tiler then skips the geoid lift; default 'auto'
+// Optional IFC/CityGML height datum: 'ellipsoid' = heights in the file are
+// already ellipsoidal (GPS), the tiler then skips the geoid lift; default 'auto'
 $heightDatum = isset($_POST['height_datum']) ? trim($_POST['height_datum']) : 'auto';
 // GLB: 'orthometric' = height above sea level (e.g. Rhino's EarthAnchorPoint),
 // converted here to the ellipsoidal height the viewer uses; default ellipsoidal
@@ -294,7 +299,7 @@ if ($refHeight !== null) {
 if ($heightDatum !== 'auto') {
     $job['height_datum'] = $heightDatum;
 }
-if ($lon !== null) {
+if ($lon !== null && !$isCityGml) {
     $job['lon'] = $lon;
     $job['lat'] = $lat;
     $job['height'] = $height;
