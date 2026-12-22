@@ -8,7 +8,7 @@
  */
 
 // ===============================
-// Checks for route-geometry.js and route-earthworks.js against cases whose
+// Checks for route-geometry.js, route-earthworks.js and route-export.js against cases whose
 // result is known without them: closed formulas, plane geometry, a count over
 // a square grid, and the grading of the site analysis.
 //
@@ -26,6 +26,7 @@ const path = require('path');
 const vm = require('vm');
 const G = require('../route-geometry.js');
 const E = require('../route-earthworks.js');
+const X = require('../route-export.js');
 
 // UTM-sized coordinates, so rounding is as in real use
 const X0 = 512345.678, Y0 = 5403210.987;
@@ -465,6 +466,55 @@ title('9g Abschnitte mit eigenem Querschnitt');
   }
   rel('Abtrag im Gelände gegen Achse [m³]', r.cut, cut, 0.5);
   rel('Auftrag im Gelände gegen Achse [m³]', r.fill, fill, 0.5);
+}
+
+// ---------------------------------------------------------------- 9h
+title('9h Export: LandXML und CSV');
+{
+  const pts = [[0, 0, 0], [90, 40, 45], [170, -30, 60], [300, 10, 0]].map(p => ({ x: X0 + p[0], y: Y0 + p[1], r: p[2] }));
+  const axis = G.buildAxis(pts), profile = G.buildProfile([{ s: 0, z: 301, h: 0 }, { s: 120, z: 304, h: 900 }, { s: axis.end, z: 302, h: 0 }]);
+  const sec = { ...section({ pavement: 0.4, crossfall: 0.03, crossfallType: 'crown' }), parts: [{ from: 140, to: 170, taper: 8, left: 2, right: 4.5, slopeCut: 1.5, slopeFill: 2 }] };
+  const hill = (x, y) => 302 + 1.6 * Math.sin((x - X0) / 17) + 1.1 * Math.cos((y - Y0) / 23), grid = E.layout(axis, sec), T = Float64Array.from(grid.x, (x, i) => hill(x, grid.y[i]));
+  const route = { name: 'Weg <1> & "Süd"', crs: { epsg: 25832, name: 'ETRS89 / UTM zone 32N' }, axis, profile, section: sec, terrain: { grid, T, datum: 'NHN', source: 'Test' }, result: E.compute(grid, profile, sec, T, { bulking: 0.9 }) };
+
+  // read the file again: elements must follow each other, arcs lie on their radius
+  const xml = X.landXml(route), geom = [...xml.matchAll(/<(Line|Curve)([^>]*)>(.*?)<\/\1>/g)].map(m => {
+    const p = n => { const c = m[3].match(new RegExp('<' + n + '>([^<]+)<')); return c && c[1].split(' ').map(Number); }, a = n => Number((m[2].match(new RegExp(n + '="([^"]+)"')) || [])[1]);
+    return { type: m[1], start: p('Start'), end: p('End'), center: p('Center'), radius: a('radius'), length: a('length'), rot: (m[2].match(/rot="(\w+)"/) || [])[1] };
+  });
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  same('Elemente', 'Line,Curve,Line,Curve,Line', geom.map(g => g.type).join());
+  same('Drehsinn (erst rechts, dann links)', 'cw,ccw', geom.filter(g => g.rot).map(g => g.rot).join());
+  abs('Lücken zwischen Elementen [m]', 0, Math.max(...geom.slice(1).map((g, i) => gap(geom[i].end, g.start))), 2e-4, 'm');
+  abs('Bogenenden auf dem Radius [m]', 0, Math.max(...geom.filter(g => g.center).flatMap(g => [gap(g.start, g.center) - g.radius, gap(g.end, g.center) - g.radius].map(Math.abs))), 2e-4, 'm');
+  abs('Anfang: Hochwert zuerst [m]', Y0, geom[0].start[0], 1e-4, 'm');
+  abs('Ausrundung: H·|g2 − g1| [m]', 900 * Math.abs(3 / 120 + 2 / (axis.end - 120)), Number(xml.match(/ParaCurve length="([^"]+)"/)[1]), 1e-5, 'm');
+  same('Name maskiert', true, xml.includes('name="Weg &lt;1&gt; &amp; &quot;Süd&quot;"'));
+
+  // volume between the two surfaces, triangle by triangle
+  const surf = [...xml.matchAll(/<Pnts>([\s\S]*?)<\/Pnts>\s*<Faces>([\s\S]*?)<\/Faces>/g)].map(m => ({ p: [...m[1].matchAll(/>([^<\n]+)<\/P>/g)].map(q => q[1].split(' ').map(Number)), f: [...m[2].matchAll(/<F>([^<]+)</g)].map(q => q[1].split(' ').map(v => v - 1)) }));
+  let cut = 0, fill = 0, wrong = 0;
+  surf[0].f.forEach(([a, b, c]) => {
+    const [P, Q] = [surf[0].p, surf[1].p], A = ((P[b][1] - P[a][1]) * (P[c][0] - P[a][0]) - (P[b][0] - P[a][0]) * (P[c][1] - P[a][1])) / 2;
+    if (!(A > 0)) wrong++;
+    // cut and fill of a triangle whose corners differ in sign: split at zero
+    const d = [a, b, c].map(i => Q[i][2] - P[i][2]).sort((u, v) => u - v), all = A * (d[0] + d[1] + d[2]) / 3;
+    let up = d[0] >= 0 ? all : d[2] <= 0 ? 0 : d[1] <= 0 ? A * d[2] ** 3 / (3 * (d[2] - d[0]) * (d[2] - d[1])) : all + A * -(d[0] ** 3) / (3 * (d[1] - d[0]) * (d[2] - d[0]));
+    cut += up; fill += up - all;
+  });
+  same('Dreiecke falsch herum', 0, wrong);
+  rel('Abtrag zwischen den Flächen [m³]', route.result.cut, cut, 0.5);
+  rel('Auftrag zwischen den Flächen [m³]', route.result.fill, fill, 0.5);
+
+  const lines = X.csv(route, 20).replace('\ufeff', '').split('\r\n').map(l => l.split(';')), n = v => Number(v.replace(',', '.'));
+  const body = lines.slice(1, lines.findIndex(l => l.length === 1)), last = body[body.length - 1];
+  same('CSV: Stationen (alle 20 m, Ende, 4 Hauptpunkte)', Math.ceil(axis.length / 20) + 1 + 4, body.length);
+  abs('CSV: Abtrag am Ende [m³]', route.result.cut, n(last[14]), 0.05, 'm³');
+  abs('CSV: Massenlinie am Ende [m³]', route.result.cut * 0.9 - route.result.fill, n(last[16]), 0.05, 'm³');
+  const at = body.find(l => n(l[0]) === 160), where = G.pointAt(axis, 160);
+  abs('CSV: Gelände bei 160 m [m]', hill(where.x, where.y), n(at[4]), 0.005, 'm');
+  same('CSV: Breite rechts bei 160 m', '4,50', at[9]);
+  same('Stationsangaben', '0+000 0+120 1+005.50 12+000', [0, 120, 1005.5, 11999.999].map(X.stationText).join(' '));
 }
 
 // ---------------------------------------------------------------- 10
