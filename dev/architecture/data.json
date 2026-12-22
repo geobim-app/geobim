@@ -1,6 +1,6 @@
 {
  "generated": "2026-12-22",
- "commit": "50baa9b",
+ "commit": "23b540c",
  "commitDate": "2026-12-22",
  "branch": "staging-next-dxf",
  "dirty": true,
@@ -13,8 +13,8 @@
   "local": 115,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 129,
-  "jsLines": 57084,
+  "jsFiles": 127,
+  "jsLines": 57088,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 47,
@@ -1021,7 +1021,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3553,
+   "lines": 3557,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {

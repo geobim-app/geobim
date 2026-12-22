@@ -2888,7 +2888,11 @@
     var sid = site.id, gr = site.grading, alert = '';
     var facts = [num(site.area / 10000, 2) + ' ha'];
     if (!site.grid) facts.push('not analyzed');
-    else if (gr && gr.result) facts.push('planum ' + num(gr.result.t, 2) + ' m' + (gr.applied ? '' : ' (off)'));
+    else if (gr && gr.result) {
+      // In a terrace group with the common shift
+      var grp = groupOf(site), mi = grp && grp.result ? grp.result.ids.indexOf(sid) : -1;
+      facts.push('planum ' + num(mi >= 0 ? grp.result.levels[mi] : gr.result.t, 2) + ' m' + (gr.applied ? '' : ' (off)'));
+    }
     SA.siteBadges.forEach(function(fn) {
       var badge = fn(site);
       if (!badge) return;
