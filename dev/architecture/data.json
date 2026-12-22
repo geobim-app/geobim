@@ -1,24 +1,24 @@
 {
  "generated": "2026-12-22",
- "commit": "a6a2894",
+ "commit": "7cc0457",
  "commitDate": "2026-12-22",
- "branch": "staging-next-dxf",
+ "branch": "staging-next-route",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 40,
+ "unreleased": 45,
  "cesium": "1.148.1",
  "counts": {
-  "scripts": 124,
-  "local": 117,
+  "scripts": 129,
+  "local": 122,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 129,
-  "jsLines": 57508,
+  "jsFiles": 134,
+  "jsLines": 59551,
   "endpoints": 19,
   "apiHelpers": 7,
-  "css": 47,
-  "stylesheets": 40
+  "css": 48,
+  "stylesheets": 41
  },
  "groups": [
   {
@@ -95,9 +95,9 @@
    "id": 4,
    "name": "Section-Inhalte",
    "color": "#25A98F",
-   "count": 16,
+   "count": 17,
    "from": 31,
-   "to": 46,
+   "to": 47,
    "files": [
     "ui-pointcloud-section.js",
     "ui-splat-section.js",
@@ -114,6 +114,7 @@
     "ui-scenes-section.js",
     "ui-split-section.js",
     "ui-site-section.js",
+    "ui-route-section.js",
     "ui-layer-section.js"
    ]
   },
@@ -122,8 +123,8 @@
    "name": "Geo, Messen, Clipping",
    "color": "#1f8a76",
    "count": 7,
-   "from": 47,
-   "to": 53,
+   "from": 48,
+   "to": 54,
    "files": [
     "geoid.js",
     "projected-coords.js",
@@ -139,8 +140,8 @@
    "name": "Karten & Gelände",
    "color": "#5fe0c6",
    "count": 8,
-   "from": 54,
-   "to": 61,
+   "from": 55,
+   "to": 62,
    "files": [
     "layerManager.js",
     "mapterhorn-terrain.js",
@@ -157,8 +158,8 @@
    "name": "Licht",
    "color": "#8fd3c4",
    "count": 5,
-   "from": 62,
-   "to": 66,
+   "from": 63,
+   "to": 67,
    "files": [
     "lighting.js",
     "ibl.js",
@@ -171,9 +172,9 @@
    "id": 8,
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
-   "count": 15,
-   "from": 67,
-   "to": 81,
+   "count": 19,
+   "from": 68,
+   "to": 86,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -186,6 +187,10 @@
     "site-analysis-planned.js",
     "site-analysis-rd.js",
     "site-analysis-ahn.js",
+    "route-geometry.js",
+    "route-earthworks.js",
+    "route-design.js",
+    "route-profile.js",
     "ui-z-offset-extension.js",
     "clipping-planes.js",
     "alignment-section.js",
@@ -197,8 +202,8 @@
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
    "count": 20,
-   "from": 82,
-   "to": 101,
+   "from": 87,
+   "to": 106,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -227,8 +232,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 102,
-   "to": 108,
+   "from": 107,
+   "to": 113,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -244,8 +249,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 109,
-   "to": 111,
+   "from": 114,
+   "to": 116,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -257,8 +262,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 112,
-   "to": 120,
+   "from": 117,
+   "to": 125,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -276,8 +281,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 4,
-   "from": 121,
-   "to": 124,
+   "from": 126,
+   "to": 129,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -558,6 +563,12 @@
    "group": 4
   },
   {
+   "file": "ui-route-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
    "file": "ui-layer-section.js",
    "local": true,
    "v": true,
@@ -745,6 +756,30 @@
   },
   {
    "file": "site-analysis-ahn.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "route-geometry.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "route-earthworks.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "route-design.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "route-profile.js",
    "local": true,
    "v": true,
    "group": 8
@@ -1035,7 +1070,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3680,
+   "lines": 3682,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1075,7 +1110,7 @@
   },
   {
    "file": "panels-ui.js",
-   "lines": 1191,
+   "lines": 1192,
    "purpose": "Panel UI: icon rail, floating panels, phone layout, search bar, panel tour"
   },
   {
@@ -1084,7 +1119,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.314,
+ "largestShare": 0.303,
  "rules": [
   {
    "n": 1,
@@ -1165,7 +1200,7 @@
  "findings": [
   {
    "id": "module-reference",
-   "title": "35 von 117 lokalen Skripten fehlen in der Module Reference",
+   "title": "35 von 122 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1207,9 +1242,13 @@
   },
   {
    "id": "unreleased",
-   "title": "40 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "45 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Transportweiten aus der Massenlinie",
+    "Route: Höhenplan und Massenlinie",
+    "Route: Trasse mit Massen entwerfen",
+    "Trassierung: Rechenkern",
     "Site Analysis: amtliches Geländemodell AHN für die Niederlande",
     "Site Analysis: Export in RD New für die Niederlande",
     "Site Analysis: Planum nur mit Abtrag oder nur mit Auftrag",
@@ -1242,6 +1281,7 @@
     "WEA „Buildings“ für Gäste",
     "Punktwolken: EDL im Modus „Fixed Size“ und Schatten",
     "Credits für Manhattan und Grand Central vervollständigt, Links in Demo-Credits",
+    "Esc beim Zeichnen schließt das Panel nicht mehr",
     "Geschlossene Höhenlinien werden gezeichnet",
     "SSAO ohne Streifen aus der Luft",
     "Schatten ohne Streifen auf Fassaden",

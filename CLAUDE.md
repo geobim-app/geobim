@@ -37,7 +37,7 @@ gut 100 lokale Skripte und 7 vom CDN (Stand Dez. 2026). Übersicht in Ladereihen
 | 5 | Geo, Messen, Clipping | `geoid.js`, `projected-coords.js`, `measurement.js`, `measurement-store.js`, `clipping.js`, `touch-draw.js`, `z-offset.js` |
 | 6 | Karten & Gelände | `layerManager.js`, `mapterhorn-terrain.js`, `arcgis.js`, `terrain-style.js`, `open-basemaps.js`, `gis-files.js`, `gis-track-player.js` |
 | 7 | Licht (vor `ui.js`) | `lighting.js` (zuerst), `ibl.js`, `postfx.js`, `atmosphere.js`, `ui-lighting-standalone.js` |
-| 8 | UI, Analyse, Schnitte | `ui.js`, `split-compare.js`, `guest-no-ion.js`, `ui-clipping-extension.js`, `clipping-pit.js`, `site-analysis.js`, `clipping-planes.js`, `alignment-section.js`, `section-profile.js` |
+| 8 | UI, Analyse, Schnitte | `ui.js`, `split-compare.js`, `guest-no-ion.js`, `ui-clipping-extension.js`, `clipping-pit.js`, `site-analysis.js`, `route-geometry.js`, `route-earthworks.js`, `route-design.js`, `route-profile.js`, `clipping-planes.js`, `alignment-section.js`, `section-profile.js` |
 | 9 | Konto, Platzierung, 4D, Szenen & Teilen | `account-ui.js`, `owner-session.js`, `plugin-tokens.js`, `placement-save.js`, `sequencing.js`, `construction-schedule.js`, `glb-gizmo.js`, `scenes.js`, `scenes-store.js`, `scenes-share.js`, `demo-scenes.js`, `model-link.js`, `view-flights.js`, `wea-shadow.js` |
 | 10 | Splats & iTwin | `splat.js`, `splat-ui.js`, `splat-gizmo.js`, `itwin-demo.js`, `itwin-auth.js`, `itwin-models.js`, `itwin-display.js` |
 | 11 | Navigation | `firstperson.js`, `thirdperson.js`, `sib.js` |
@@ -150,7 +150,7 @@ gemerkt; WEA-Schatten, Bridge Inspector und StageTwin bleiben klassisch.
 - **Klassische Sidebar (links, 340px):** dieselben Sections; die Panels verschieben die
   Section-Inhalte aus `ui-*-section.js`, sie klonen sie nicht.
 - **Sections:** Assets, Layers, Point Cloud, Gaussian Splats, Model filter (IFC/Revit),
-  Visibility, Annotations, Inspection, Measure, Clip, Site Analysis, Split view,
+  Visibility, Annotations, Inspection, Measure, Clip, Site Analysis, Route, Split view,
   Sun & time, Saved views, Scenes, Settings, About & help (Tabelle in FEATURES.md, Sektion 15).
 
 ### Bottom Toolbar (nur klassische UI, unten, zentriert)

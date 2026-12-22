@@ -111,6 +111,29 @@ var GEOBIM_PROJ = (function() {
   }
 
   /**
+   * Projected system around a WGS84 point, both directions: UTM, or RD New with
+   * rd = true. Resolves to { epsg, name, forward(lon, lat) → [x, y],
+   * inverse(x, y) → [lon, lat] }, null outside UTM's latitude range.
+   */
+  async function systemAt(lat, lon, rd) {
+    var info, def;
+    if (rd) {
+      await loadGrid(RD_KEY);
+      info = { epsg: 28992, name: 'Amersfoort / RD New' };
+      def = RD_DEF;
+    } else {
+      var u = await utmFromWGS84(lat, lon);
+      if (!u) return null;
+      info = { epsg: u.epsg, name: u.datum + ' / UTM zone ' + u.zone + (u.south ? 'S' : 'N') };
+      def = '+proj=utm +zone=' + u.zone + (u.south ? ' +south' : '') + ' +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
+    }
+    var conv = proj4('WGS84', def);
+    info.forward = function(lo, la) { return conv.forward([lo, la]); };
+    info.inverse = function(x, y) { return conv.inverse([x, y]); };
+    return info;
+  }
+
+  /**
    * Gauss-Krüger coordinates of a WGS84 point.
    * Resolves to { zone, epsg, easting, northing } or null outside Germany.
    */
@@ -139,7 +162,7 @@ var GEOBIM_PROJ = (function() {
     };
   }
 
-  return { utmFromWGS84: utmFromWGS84, gaussKruegerFromWGS84: fromWGS84, rdConverter: rdConverter };
+  return { utmFromWGS84: utmFromWGS84, gaussKruegerFromWGS84: fromWGS84, rdConverter: rdConverter, systemAt: systemAt };
 })();
 
 window.GEOBIM_PROJ = GEOBIM_PROJ;

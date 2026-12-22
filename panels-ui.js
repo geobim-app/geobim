@@ -33,7 +33,7 @@
   var RAIL_GROUPS = [
     ['assets', 'layers', 'pointcloud', 'splat'],
     ['ifc', 'revit', 'visibility', 'comments', 'inspection'],
-    ['drawing', 'clip', 'site', 'split', 'lighting'],
+    ['drawing', 'clip', 'site', 'route', 'split', 'lighting'],
     ['views', 'scenes'],
     ['settings', 'about']
   ];
@@ -696,6 +696,7 @@
   function escBelongsToSomethingElse() {
     var bv = window.BimViewer;
     if (bv && bv.measurement && bv.measurement.active) return true;
+    if (bv && ((bv.siteAnalysis && bv.siteAnalysis.drawing) || (bv.routeDesign && bv.routeDesign.drawing))) return true;
     if (window.BimGizmo && BimGizmo.gizmo && (BimGizmo.gizmo.active || BimGizmo.gizmo.transformMode || BimGizmo.gizmo.dragging)) return true;
     if (window.BimFirstPerson && BimFirstPerson.isActive()) return true;
     if (document.pointerLockElement) return true;

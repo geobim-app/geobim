@@ -1,0 +1,897 @@
+/**
+ * geoBIM.app
+ * © 2026 Christof Lorenz
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+// ===============================
+// ROUTE DESIGN (panel "Route")
+// Draws the axis of a route on the map and turns it into earthworks: tangent
+// points with radii, gradient, cross-section, cut and fill. The calculation is
+// in route-geometry.js and route-earthworks.js, this file holds the routes,
+// asks for terrain heights, and shows the result in the panel and on the map.
+//
+// Coordinates: every route is calculated in the projected system of the place
+// it was drawn in — RD New in the Netherlands, otherwise UTM.
+// Heights: the same sources as the site analysis (SA.exportKit.sampleHeights),
+// always the unchanged terrain, never its grading.
+//
+// Terrain heights are kept while only the gradient, crossfall or slopes
+// change; a new axis, width or source samples again. The strip starts 20 m
+// wide on each side and doubles until the slopes reach the terrain.
+//
+// Map: tangent points of the open route can be dragged while the panel is
+// open. Markup: ui-route-section.js, styles: route-styles.css.
+// Needs site-analysis.js, projected-coords.js and the two route modules.
+// ===============================
+'use strict';
+
+(function() {
+
+  var GEO = window.ROUTE_GEOMETRY || (typeof ROUTE_GEOMETRY !== 'undefined' ? ROUTE_GEOMETRY : null);
+  var EARTH = window.ROUTE_EARTHWORKS || (typeof ROUTE_EARTHWORKS !== 'undefined' ? ROUTE_EARTHWORKS : null);
+  var SA = window.BimViewer && BimViewer.siteAnalysis;
+  if (!GEO || !EARTH || !SA || !SA.exportKit || !SA.exportKit.sampleHeights || !window.GEOBIM_PROJ) {
+    console.warn('route-design.js: route or site analysis modules missing — no route design');
+    return;
+  }
+  var kit = SA.exportKit, num = kit.num, esc = kit.esc;
+
+  var START_RADIUS = 20;         // m
+  var START_GRADE = 0.10;        // largest grade, decimal
+  var MAX_LENGTH = 20000;        // m
+  var MAX_SAMPLES = 400000;      // terrain points per route; coarser grid beyond
+  var BAND = 20, MAX_BAND = 160; // m beyond each edge
+  var DOUBLE_CLICK_MS = 500;
+  var GRAB_PX = { mouse: 12, touch: 26 };
+
+  var RD = BimViewer.routeDesign = {
+    routes: [], drawing: null,
+    afterRender: []     // hooks for extension modules (route-profile.js)
+  };
+  var openRoute = null, openTab = 'axis';
+  var seq = 0, source = null, drawBar = null, drag = null, dragEnd = 0, cameraTimer = null, stationMark = null;
+  var lastPointer = 'mouse', held = false, renderLater = false;
+
+  function viewer() { return BimViewer.viewer; }
+  function byId(id) { return document.getElementById(id); }
+  function requestRender() { if (viewer()) viewer().scene.requestRender(); }
+  function isTouch() { return lastPointer === 'touch' || lastPointer === 'pen'; }
+  function current() { return RD.routes.find(function(r) { return r.id === openRoute; }) || null; }
+
+  function status(msg, kind) {
+    var s = byId('rdStatus');
+    if (!s) return;
+    s.textContent = msg || '';
+    s.className = 'sa-status' + (kind ? ' sa-status-' + kind : '');
+  }
+
+  function ds() {
+    if (!source) {
+      source = new Cesium.CustomDataSource('routeDesign');
+      viewer().dataSources.add(source);
+    }
+    return source;
+  }
+
+  // ===============================
+  // ROUTES
+  // ===============================
+
+  async function addRoute(deg) {
+    try {
+      var mid = deg[Math.floor(deg.length / 2)];
+      var nl = !!(SA.inNetherlands && SA.inNetherlands(mid[0], mid[1]));
+      var crs = await GEOBIM_PROJ.systemAt(mid[1], mid[0], nl);
+      if (!crs) throw new Error('No projected coordinates here');
+      var pts = deg.map(function(d) { var p = crs.forward(d[0], d[1]); return { x: p[0], y: p[1], r: 0, h: d[2] }; });
+      var radii = GEO.fitRadii(pts, START_RADIUS);
+      pts.forEach(function(p, i) { p.r = radii[i]; });
+      var route = {
+        id: ++seq, name: 'Route ' + seq, crs: crs, points: pts, axis: null,
+        grade: [], auto: true, maxGrade: START_GRADE, profile: null,
+        section: EARTH.defaults(), bulking: 1,
+        source: nl && SA.heightSources.ahn ? 'ahn' : SA.settings.source,
+        band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: []
+      };
+      RD.routes.push(route);
+      openRoute = route.id;
+      openTab = 'axis';
+      render();
+      await update(route);
+      return route;
+    } catch (e) {
+      console.error('Route:', e);
+      status(e.message, 'error');
+      return null;
+    }
+  }
+
+  function removeRoute(route) {
+    if (route.job) route.job.cancelled = true;
+    route.entities.concat(route.markers).forEach(function(e) { ds().entities.remove(e); });
+    RD.routes = RD.routes.filter(function(r) { return r !== route; });
+    if (openRoute === route.id) openRoute = RD.routes.length ? RD.routes[RD.routes.length - 1].id : null;
+    status('');
+    render();
+    drawMarkers();
+    requestRender();
+  }
+
+  // ===============================
+  // CALCULATION
+  // ===============================
+
+  function errorText(e, what) {
+    var n = e.index + 1, max = [];
+    switch (e.code) {
+      case 'radius-too-large':
+        if (e.maxFirst !== null) max.push('point ' + n + ' at most ' + num(Math.floor(e.maxFirst * 10) / 10, 1) + ' m');
+        if (e.maxSecond !== null) max.push('point ' + (n + 1) + ' at most ' + num(Math.floor(e.maxSecond * 10) / 10, 1) + ' m');
+        return what + ' at points ' + n + ' and ' + (n + 1) + ' do not fit: ' + max.join(' or ');
+      case 'reversal': return 'The route turns back on itself at point ' + n;
+      case 'duplicate-point': return 'Points ' + (n - 1) + ' and ' + n + ' are in the same place';
+      case 'station-order': return 'Point ' + n + ': the station must be larger than the one before';
+      case 'bad-radius': return 'Point ' + n + ': the radius must be 0 or more';
+      case 'bad-point': return 'Point ' + n + ': a value is missing';
+      default: return 'At least two points are needed';
+    }
+  }
+
+  // A route is worked on by one job; a newer change cancels the older one
+  function newJob(route) {
+    if (route.job) route.job.cancelled = true;
+    var job = route.job = { cancelled: false, onProgress: function(f, text) { if (!job.cancelled) status(text); } };
+    return job;
+  }
+
+  function terrainKey(route) {
+    var s = route.section;
+    return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), s.left, s.right, route.source, route.band]);
+  }
+
+  async function sampleTerrain(route, job) {
+    var key = terrainKey(route), width = route.section.left + route.section.right + 2 * route.band, dsq = { ds: 1, dq: 0.5 };
+    while (route.axis.length / dsq.ds * width / dsq.dq > MAX_SAMPLES) { dsq.ds *= 2; dsq.dq *= 2; }
+    var grid = EARTH.layout(route.axis, route.section, { ds: dsq.ds, dq: dsq.dq, band: route.band });
+    var lons = new Array(grid.x.length), lats = new Array(grid.x.length);
+    for (var i = 0; i < lons.length; i++) {
+      var d = route.crs.inverse(grid.x[i], grid.y[i]);
+      lons[i] = d[0]; lats[i] = d[1];
+    }
+    // The surface sources measure the drawn scene: keep our own lines out of it
+    var hide = kit.isSampleSourceActive(route.source);
+    if (hide) ds().show = false;
+    var res;
+    try {
+      res = await kit.sampleHeights(lons, lats, job, route.name, route.source);
+    } finally {
+      if (hide) ds().show = true;
+    }
+    if (job.cancelled) throw new Error('cancelled');
+    var T = Float64Array.from(res.heights), filled = EARTH.fillGaps(grid, T);
+    route.terrain = { key: key, grid: grid, T: T, filled: filled / T.length, source: res.source, datum: res.datum, pixelM: res.pixelM };
+  }
+
+  // Keeps the ends of the gradient on the ends of the axis; grade points in
+  // between keep their share of the length
+  function stretchGrade(route) {
+    var g = route.grade, a = g[0].s, len = g[g.length - 1].s - a;
+    if (Math.abs(a - route.axis.start) < 1e-6 && Math.abs(len - route.axis.length) < 1e-6) return;
+    g.forEach(function(p) { p.s = route.axis.start + (p.s - a) / len * route.axis.length; });
+    g[g.length - 1].s = route.axis.end;
+  }
+
+  function evaluate(route) {
+    var t = route.terrain;
+    if (route.auto) {
+      var fit = GEO.fitProfile(EARTH.axisTerrain(t.grid, t.T), route.axis.start, route.axis.end, { maxGrade: route.maxGrade });
+      if (!fit) throw new Error('No terrain heights along this route — choose another height source');
+      route.grade = fit;
+    } else {
+      stretchGrade(route);
+    }
+    route.profile = GEO.buildProfile(route.grade);
+    if (!route.profile.ok) throw new Error(errorText(route.profile.errors[0], 'The vertical curves'));
+    route.result = EARTH.compute(t.grid, route.profile, route.section, t.T, { bulking: route.bulking });
+  }
+
+  // Calculates at once with the terrain at hand, for a gradient that is being
+  // dragged. False when that is not possible; update() has to follow.
+  function preview(route) {
+    if (route.job || !route.axis || !route.axis.ok || !route.terrain || route.terrain.key !== terrainKey(route)) return false;
+    route.error = null;
+    try {
+      evaluate(route);
+    } catch (e) {
+      route.result = null;
+      route.error = e.message;
+    }
+    return true;
+  }
+
+  // How far the earthworks reach beyond the edges
+  function reach(route) {
+    return route.result.slices.reduce(function(m, sl) {
+      return Math.max(m, -sl.qLeft - route.section.left, sl.qRight - route.section.right);
+    }, 0);
+  }
+
+  async function update(route) {
+    var job = newJob(route);
+    route.result = null;
+    route.error = null;
+    try {
+      route.axis = GEO.buildAxis(route.points);
+      if (!route.axis.ok) throw new Error(errorText(route.axis.errors[0], 'The curves'));
+      if (route.axis.length > MAX_LENGTH) throw new Error('The route is longer than ' + MAX_LENGTH / 1000 + ' km');
+      drawAxis(route);
+      for (var grown = false;;) {
+        if (!route.terrain || route.terrain.key !== terrainKey(route)) {
+          status('Loading terrain…');
+          render();
+          await sampleTerrain(route, job);
+        }
+        evaluate(route);
+        var narrow = route.result.warnings.some(function(w) { return w.code === 'band-too-small'; });
+        if (narrow && route.band < MAX_BAND) { route.band *= 2; grown = true; continue; }
+        // back to a narrow strip (and fine grid) when the slopes allow it, so
+        // the result does not depend on what was tried before
+        if (grown || route.band <= BAND || reach(route) > route.band / 2 - 1) break;
+        route.band /= 2;
+      }
+      status('');
+    } catch (e) {
+      if (job.cancelled) return;                     // a newer change is at work
+      route.result = null;
+      route.error = e.message;
+      if (!route.axis.ok) route.profile = null;
+      status('');
+    }
+    if (job.cancelled) return;
+    route.job = null;
+    drawAxis(route);
+    render();
+  }
+
+  // ===============================
+  // MAP
+  // ===============================
+
+  function color(name, fallback) { return kit.cesiumColor(name, fallback); }
+
+  function toCartesian(route, x, y, h) {
+    var d = route.crs.inverse(x, y);
+    return Cesium.Cartesian3.fromDegrees(d[0], d[1], h || 0);
+  }
+
+  // The axis itself; curves in steps of about 2 m
+  function axisLine(route) {
+    var pts = [];
+    route.axis.elements.forEach(function(el) {
+      var n = el.type === 'line' ? 1 : Math.max(2, Math.ceil(el.length / 2));
+      for (var i = pts.length ? 1 : 0; i <= n; i++) { var p = GEO.elementAt(el, el.length * i / n); pts.push(toCartesian(route, p.x, p.y)); }
+    });
+    return pts;
+  }
+
+  // Line along the route at the offset of each slice
+  function sliceLine(route, offset) {
+    var all = route.result.slices, step = Math.max(1, Math.round(all.length / 2000));
+    return all.filter(function(sl, i) { return i % step === 0 || i === all.length - 1; }).map(function(sl) {
+      var q = offset(sl);
+      return toCartesian(route, sl.x + q * Math.cos(sl.az), sl.y - q * Math.sin(sl.az));
+    });
+  }
+
+  function addLine(route, positions, width, material) {
+    if (positions.length < 2) return;
+    route.entities.push(ds().entities.add({
+      polyline: { positions: positions, width: width, material: material, clampToGround: true, classificationType: Cesium.ClassificationType.BOTH }
+    }));
+  }
+
+  // Axis, edges and the outer limits of the earthworks
+  function drawAxis(route) {
+    route.entities.forEach(function(e) { ds().entities.remove(e); });
+    route.entities = [];
+    if (route.axis && route.axis.ok) {
+      addLine(route, axisLine(route), 4, color('--brand-teal', '#2ECFB0'));
+    } else {
+      addLine(route, route.points.map(function(p) { return toCartesian(route, p.x, p.y); }), 2,
+              new Cesium.PolylineDashMaterialProperty({ color: color('--error', '#f87171'), dashLength: 12 }));
+    }
+    if (route.result) {
+      var s = route.section, limit = new Cesium.PolylineDashMaterialProperty({ color: color('--sa-contour-major', '#ffd54f'), dashLength: 10 });
+      addLine(route, sliceLine(route, function() { return -s.left; }), 2, Cesium.Color.WHITE);
+      addLine(route, sliceLine(route, function() { return s.right; }), 2, Cesium.Color.WHITE);
+      addLine(route, sliceLine(route, function(sl) { return sl.qLeft; }), 2, limit);
+      addLine(route, sliceLine(route, function(sl) { return sl.qRight; }), 2, limit);
+    }
+    drawMarkers();
+    requestRender();
+  }
+
+  // Tangent points, only on the open route
+  function drawMarkers() {
+    RD.routes.forEach(function(route) {
+      route.markers.forEach(function(e) { ds().entities.remove(e); });
+      route.markers = [];
+      if (route.id !== openRoute) return;
+      route.points.forEach(function(p, i) {
+        route.markers.push(ds().entities.add({
+          position: toCartesian(route, p.x, p.y),
+          point: { pixelSize: 11, color: color('--brand-teal', '#2ECFB0'), outlineColor: Cesium.Color.WHITE, outlineWidth: 2,
+                   heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+          label: { text: String(i + 1), font: '600 13px sans-serif', fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3,
+                   style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -18),
+                   heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY }
+        }));
+      });
+    });
+  }
+
+  // Marks a station on the map, null takes the mark away
+  function markStation(route, s) {
+    var p = s === null || !route.axis || !route.axis.ok ? null : GEO.pointAt(route.axis, s);
+    if (!stationMark) {
+      if (!p) return;
+      stationMark = ds().entities.add({
+        point: { pixelSize: 10, color: Cesium.Color.WHITE, outlineColor: color('--brand-teal', '#2ECFB0'), outlineWidth: 3,
+                 heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY }
+      });
+    }
+    stationMark.show = !!p;
+    if (p) stationMark.position = toCartesian(route, p.x, p.y);
+    requestRender();
+  }
+
+  function flyTo(route) {
+    var sphere = Cesium.BoundingSphere.fromPoints(route.points.map(function(p) { return toCartesian(route, p.x, p.y, p.h); }));
+    viewer().camera.flyToBoundingSphere(sphere, { duration: 1.2, offset: new Cesium.HeadingPitchRange(viewer().camera.heading, -Math.PI / 4, Math.max(120, sphere.radius * 2.8)) });
+  }
+
+  // ===============================
+  // DRAGGING TANGENT POINTS
+  // ===============================
+
+  function busyElsewhere() {
+    return !!(RD.drawing || SA.drawing || (BimViewer.clipping && BimViewer.clipping.isDrawing) || (BimViewer.measurement && BimViewer.measurement.active) ||
+      (window.BimFirstPerson && typeof BimFirstPerson.isActive === 'function' && BimFirstPerson.isActive()));
+  }
+
+  // Tangent point under the pointer, by its place on the screen. Height: the
+  // globe where it is shown, else the height where the point was set
+  function markerAt(route, pos) {
+    var scene = viewer().scene, best = -1, dist = isTouch() ? GRAB_PX.touch : GRAB_PX.mouse;
+    route.points.forEach(function(p, i) {
+      var d = route.crs.inverse(p.x, p.y);
+      var h = scene.globe.show ? scene.globe.getHeight(Cesium.Cartographic.fromDegrees(d[0], d[1])) : undefined;
+      var w = Cesium.SceneTransforms.worldToWindowCoordinates(scene, toCartesian(route, p.x, p.y, h === undefined ? p.h : h));
+      if (!w) return;
+      var off = Math.hypot(w.x - pos.x, w.y - pos.y);
+      if (off <= dist) { dist = off; best = i; }
+    });
+    return best;
+  }
+
+  function onDown(e) {
+    var route = current(), list = byId('rdList');
+    if (!route || !list || list.offsetParent === null || busyElsewhere()) return;
+    var i = markerAt(route, e.position);
+    if (i < 0) return;
+    clearTimeout(cameraTimer);
+    drag = { route: route, index: i, moved: false };
+    viewer().scene.screenSpaceCameraController.enableInputs = false;
+  }
+
+  function onMove(e) {
+    if (!drag) return;
+    var c = kit.pickSurface(e.endPosition);
+    if (!c) return;
+    if (!drag.moved) {
+      // from here on the old result no longer fits
+      drag.moved = true;
+      if (drag.route.job) { drag.route.job.cancelled = true; drag.route.job = null; }
+      drag.route.result = null;
+    }
+    var p = place(drag.route, c), old = drag.route.points[drag.index];
+    drag.route.points[drag.index] = { x: p.x, y: p.y, r: old.r, h: p.h };
+    drag.route.axis = GEO.buildAxis(drag.route.points);
+    drawAxis(drag.route);
+  }
+
+  function onUp() {
+    if (!drag) return;
+    var d = drag;
+    drag = null;
+    dragEnd = Date.now();
+    // Not at once: Cesium would let the map glide on from the drag (inertia)
+    cameraTimer = setTimeout(function() { viewer().scene.screenSpaceCameraController.enableInputs = true; }, 500);
+    if (d.moved) { d.route.band = BAND; update(d.route); }
+  }
+
+  function place(route, cartesian) {
+    var d = kit.cartesianToDeg(cartesian), p = route.crs.forward(d[0], d[1]);
+    return { x: p[0], y: p[1], h: Cesium.Cartographic.fromCartesian(cartesian).height };
+  }
+
+  // ===============================
+  // DRAWING
+  // ===============================
+
+  function startDraw() {
+    if (!viewer()) return;
+    if (BimViewer.clipping && BimViewer.clipping.isDrawing) { status('Finish or cancel the clipping polygon first', 'error'); return; }
+    if (SA.drawing) SA.stopDraw();
+    stopDraw();
+    status('');
+    var d = RD.drawing = { points: [], mouse: null, lastRight: 0, markers: [] };
+    d.handler = new Cesium.ScreenSpaceEventHandler(viewer().scene.canvas);
+    d.preview = ds().entities.add({
+      polyline: {
+        positions: new Cesium.CallbackProperty(function() {
+          var pts = d.points.concat(d.mouse ? [d.mouse] : []);
+          return pts.length > 1 ? pts.map(function(p) { return Cesium.Cartesian3.fromDegrees(p[0], p[1]); }) : [];
+        }, false),
+        clampToGround: true, width: 3, classificationType: Cesium.ClassificationType.BOTH,
+        material: new Cesium.PolylineDashMaterialProperty({ color: color('--brand-teal', '#2ECFB0'), dashLength: 12 })
+      }
+    });
+    d.handler.setInputAction(function(e) { addPoint(e.position, true); }, Cesium.ScreenSpaceEventType.RIGHT_CLICK);
+    d.handler.setInputAction(function(e) { if (isTouch()) addPoint(e.position, false); }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+    d.handler.setInputAction(function(e) {
+      var c = kit.pickSurface(e.endPosition);
+      d.mouse = c ? kit.cartesianToDeg(c) : null;
+      requestRender();
+    }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+    showDrawBar();
+    renderDrawState();
+  }
+
+  function addPoint(pos, right) {
+    var d = RD.drawing;
+    if (!d) return;
+    var now = Date.now();
+    if (right && now - d.lastRight < DOUBLE_CLICK_MS && d.points.length > 1) { finishDraw(); return; }
+    d.lastRight = right ? now : 0;
+    var c = kit.pickSurface(pos);
+    if (!c) { status('No surface at this point', 'error'); return; }
+    var p = kit.cartesianToDeg(c);
+    d.points.push([p[0], p[1], Cesium.Cartographic.fromCartesian(c).height]);
+    d.markers.push(ds().entities.add({
+      position: Cesium.Cartesian3.fromDegrees(p[0], p[1]),
+      point: { pixelSize: 8, color: color('--brand-teal', '#2ECFB0'), outlineColor: Cesium.Color.BLACK, outlineWidth: 1.5,
+               heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY }
+    }));
+    updateDrawBar();
+    requestRender();
+  }
+
+  function undoPoint() {
+    var d = RD.drawing;
+    if (!d || !d.points.length) return;
+    d.points.pop();
+    ds().entities.remove(d.markers.pop());
+    updateDrawBar();
+    requestRender();
+  }
+
+  function stopDraw() {
+    var d = RD.drawing;
+    if (!d) return;
+    d.handler.destroy();
+    ds().entities.remove(d.preview);
+    d.markers.forEach(function(m) { ds().entities.remove(m); });
+    RD.drawing = null;
+    if (drawBar) drawBar.classList.remove('visible');
+    renderDrawState();
+    requestRender();
+  }
+
+  function finishDraw() {
+    var d = RD.drawing;
+    if (!d || d.points.length < 2) return;
+    var pts = d.points;
+    stopDraw();
+    return addRoute(pts);
+  }
+
+  function showDrawBar() {
+    if (!drawBar) {
+      drawBar = document.createElement('div');
+      drawBar.className = 'sa-draw-bar';
+      drawBar.setAttribute('role', 'toolbar');
+      drawBar.setAttribute('aria-label', 'Route drawing');
+      drawBar.innerHTML =
+        '<span class="sa-draw-text" id="rdDrawText"></span>' +
+        '<button type="button" class="modern-btn modern-btn-small" data-route="draw-undo" title="Remove last point (Backspace)"><i data-lucide="undo-2"></i><span>Undo</span></button>' +
+        '<button type="button" class="modern-btn modern-btn-small modern-btn-primary" data-route="draw-finish" title="Finish (Enter)"><i data-lucide="check"></i><span>Finish</span></button>' +
+        '<button type="button" class="modern-btn modern-btn-small" data-route="draw-cancel" title="Cancel (Esc)"><i data-lucide="x"></i><span>Cancel</span></button>';
+      document.body.appendChild(drawBar);
+      if (window.lucide) lucide.createIcons();
+    }
+    drawBar.classList.add('visible');
+    updateDrawBar();
+  }
+
+  function updateDrawBar() {
+    var n = RD.drawing.points.length;
+    byId('rdDrawText').textContent = 'Route · ' + n + ' point' + (n === 1 ? '' : 's') + ' — right-click or tap adds points, double right-click or Enter finishes';
+    drawBar.querySelector('[data-route="draw-finish"]').disabled = n < 2;
+  }
+
+  function renderDrawState() {
+    var b = byId('rdDraw'), on = !!RD.drawing;
+    if (!b) return;
+    b.classList.toggle('sa-active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  // ===============================
+  // PANEL
+  // ===============================
+
+  function station(s) { return num(s, 1); }
+  function pct(g) { return num(g * 100, 1) + ' %'; }
+
+  function iconBtn(action, index, icon, title, disabled) {
+    return '<button type="button" class="modern-icon-btn sa-icon-btn" data-route="' + action + '" data-index="' + index + '" title="' + title + '" aria-label="' + title + '"' +
+      (disabled ? ' disabled' : '') + '><i data-lucide="' + icon + '"></i></button>';
+  }
+
+  function input(field, value, digits, label, index, step) {
+    return '<input type="number" class="modern-input" data-route-input="' + field + '"' + (index === undefined ? '' : ' data-index="' + index + '"') +
+      ' value="' + (isFinite(value) ? Number(value.toFixed(digits)) : '') + '" step="' + (step || Math.pow(10, -digits)) + '" aria-label="' + label + '">';
+  }
+
+  function field(label, name, value, digits, step) {
+    return '<label class="rd-field"><span>' + label + '</span>' + input(name, value, digits, label, undefined, step) + '</label>';
+  }
+
+  function select(label, name, value, options) {
+    return '<label class="rd-field"><span>' + label + '</span><select class="modern-select" data-route-input="' + name + '">' +
+      options.map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+  }
+
+  function warn(text) { return '<div class="sa-warn"><i data-lucide="triangle-alert"></i><span>' + text + '</span></div>'; }
+
+  // Grid length against length on the ground, in the middle of the route
+  function gridScale(route) {
+    var p = route.points[Math.floor(route.points.length / 2)], a = route.crs.inverse(p.x, p.y), b = route.crs.inverse(p.x + 100, p.y);
+    var line = new Cesium.EllipsoidGeodesic(Cesium.Cartographic.fromDegrees(a[0], a[1]), Cesium.Cartographic.fromDegrees(b[0], b[1]));
+    return 100 / line.surfaceDistance;
+  }
+
+  function axisTab(route) {
+    var a = route.axis, last = route.points.length - 1;
+    var rows = route.points.map(function(p, i) {
+      var inner = i > 0 && i < last, q = a && a.points[i];
+      return '<tr><td>' + (i + 1) + '</td>' +
+        '<td>' + (inner ? input('radius', p.r, 1, 'Radius at point ' + (i + 1) + ' in metres', i, 1) : '–') + '</td>' +
+        '<td>' + (inner && q ? num(Math.abs(q.delta) * 180 / Math.PI, 1) + '° ' + (q.delta > 0 ? 'right' : q.delta < 0 ? 'left' : '') : '–') + '</td>' +
+        '<td class="rd-actions">' + iconBtn('point-add', i, 'plus', 'Insert a point after point ' + (i + 1), i === last) +
+        iconBtn('point-remove', i, 'trash-2', 'Remove point ' + (i + 1), last < 2) + '</td></tr>';
+    }).join('');
+    var html = '<table class="rd-table"><thead><tr><th>Point</th><th>Radius m</th><th>Bend</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    if (a && a.ok) {
+      var kinks = a.warnings.filter(function(w) { return w.code === 'kink'; }).map(function(w) { return w.index + 1; });
+      if (kinks.length) html += warn('No curve at point ' + kinks.join(', ') + ': volumes at the bend are not exact');
+      html += '<dl class="sa-stats"><dt>Length</dt><dd>' + num(a.length, 2) + ' m</dd>' +
+        '<dt>Coordinates</dt><dd>' + esc(route.crs.name) + ' (EPSG:' + route.crs.epsg + ')</dd>' +
+        '<dt>Grid scale</dt><dd>' + num(gridScale(route), 5) + ' <small>lengths are grid lengths</small></dd></dl>' +
+        '<details class="rd-details"><summary>Elements (' + a.elements.length + ')</summary><table class="rd-table"><thead><tr><th>Element</th><th>Station</th><th>Length m</th><th>Radius m</th></tr></thead><tbody>' +
+        a.elements.map(function(el) {
+          return '<tr><td>' + (el.k0 ? 'Curve ' + (el.k0 > 0 ? 'right' : 'left') : 'Straight') + '</td><td>' + station(el.s0) + '</td><td>' + num(el.length, 2) + '</td><td>' +
+            (el.k0 ? num(1 / Math.abs(el.k0), 1) : '–') + '</td></tr>';
+        }).join('') + '</tbody></table></details>';
+    }
+    return html + '<div class="modern-hint">Drag the points on the map to move the route.</div>';
+  }
+
+  function sourceOptions() {
+    return [['mapterhorn', 'Mapterhorn DGM']].concat(Object.keys(SA.heightSources).map(function(k) { return [k, SA.heightSources[k].label]; }), [['active', 'Active terrain']]);
+  }
+
+  var VIEW_BUTTON = '<button type="button" class="modern-btn modern-btn-secondary rd-view-open" data-route="view" title="Gradient over the terrain and mass curve, with grade points to drag"><i data-lucide="chart-line"></i><span>Elevation view</span></button>';
+
+  // Table of volumes in steps that give about 20 rows
+  function stationTable(route) {
+    var raw = route.axis.length / 20, step = [5, 10, 20, 25, 50, 100, 200, 500, 1000].find(function(v) { return v >= raw; }) || 1000;
+    return '<details class="rd-details"><summary>Volumes per ' + step + ' m</summary><table class="rd-table"><thead><tr><th>To station</th><th>Cut m³</th><th>Fill m³</th><th>Mass curve m³</th></tr></thead><tbody>' +
+      EARTH.byStation(route.result, step).map(function(r) {
+        return '<tr><td>' + station(r.s1) + '</td><td>' + num(r.cut) + '</td><td>' + num(r.fill) + '</td><td>' + num(r.mass) + '</td></tr>';
+      }).join('') + '</tbody></table></details>';
+  }
+
+  // Where earth goes along the route. Small moves only count in the total.
+  function haulTable(route) {
+    var h = EARTH.haul(route.result), small = Math.max(1, h.moved * 0.01);
+    var list = h.moves.filter(function(m) { return m.volume >= small; });
+    var others = h.moves.reduce(function(sum, m) { return sum + (m.volume < small ? m.volume : 0); }, 0);
+    var rest = h.rest ? num(Math.abs(h.end)) + ' m³ ' + (h.end > 0 ? 'left over from' : 'missing at') + ' station ' + station(h.rest.s0) + '–' + station(h.rest.s1) + '. ' : '';
+    if (!list.length) return '<div class="modern-hint">No earth to move along the route. ' + rest + '</div>';
+    return '<details class="rd-details"><summary>Haulage: ' + num(h.moved) + ' m³ over ' + num(h.haul) + ' m on average</summary>' +
+      '<table class="rd-table"><thead><tr><th>Stations</th><th>Volume m³</th><th>Direction</th><th>Haul m</th></tr></thead><tbody>' +
+      list.map(function(m) {
+        return '<tr><td>' + station(m.s0) + '–' + station(m.s1) + '</td><td>' + num(m.volume) + '</td><td>' + (m.ahead ? 'ahead' : 'back') + '</td><td>' + num(m.haul) + '</td></tr>';
+      }).join('') + '</tbody></table><div class="modern-hint">' + rest + (others >= 1 ? num(others) + ' m³ in small moves are not listed. ' : '') +
+      'Volumes as fill, along the axis. Cut used as fill at the same station is not contained.</div></details>';
+  }
+
+  // The gradient does not meet the terrain at an end, e.g. because the terrain
+  // rises more between the ends than the largest grade allows
+  function endGaps(route) {
+    if (!route.result) return '';
+    var line = EARTH.axisTerrain(route.terrain.grid, route.terrain.T), last = route.grade.length - 1;
+    var text = [['Start', route.grade[0].z - line[0].z], ['End', route.grade[last].z - line[line.length - 1].z]].filter(function(e) {
+      return Math.abs(e[1]) > 0.5;
+    }).map(function(e) { return e[0] + ' ' + num(Math.abs(e[1]), 1) + ' m ' + (e[1] > 0 ? 'above' : 'below') + ' the terrain'; });
+    return text.length ? warn(text.join(', ')) : '';
+  }
+
+  function profileTab(route) {
+    var html = select('Height source', 'source', route.source, sourceOptions()) +
+      field('Largest grade %', 'maxGrade', route.maxGrade * 100, 1) +
+      '<button type="button" class="modern-btn modern-btn-secondary" data-route="fit" title="New gradient along the smoothed terrain, within the largest grade"' + (route.axis && route.axis.ok ? '' : ' disabled') + '>' +
+      '<i data-lucide="spline"></i><span>Fit to terrain</span></button>';
+    if (!route.grade.length) return html;
+    var last = route.grade.length - 1, built = route.profile && route.profile.points.length === route.grade.length ? route.profile.points : [];
+    html += '<table class="rd-table"><thead><tr><th>Station</th><th>Height m</th><th>Radius m</th><th>Grade</th><th></th></tr></thead><tbody>' +
+      route.grade.map(function(p, i) {
+        var inner = i > 0 && i < last, g = built[i] && i < last ? built[i].g2 : NaN;
+        return '<tr><td>' + (inner ? input('station', p.s, 1, 'Station of grade point ' + (i + 1), i, 1) : station(p.s)) + '</td>' +
+          '<td>' + input('height', p.z, 2, 'Height of grade point ' + (i + 1) + ' in metres', i, 0.1) + '</td>' +
+          '<td>' + (inner ? input('curve', p.h || 0, 0, 'Vertical curve radius at grade point ' + (i + 1) + ' in metres', i, 50) : '–') + '</td>' +
+          '<td' + (Math.abs(g) > route.maxGrade + 0.0005 ? ' class="rd-bad"' : '') + '>' + (isFinite(g) ? pct(g) : '') + '</td>' +
+          '<td class="rd-actions">' + iconBtn('grade-add', i, 'plus', 'Insert a grade point after point ' + (i + 1), i === last) +
+          iconBtn('grade-remove', i, 'trash-2', 'Remove grade point ' + (i + 1), !inner) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    var steep = built.some(function(p, i) { return i < last && Math.abs(p.g2) > route.maxGrade + 0.0005; });
+    html += VIEW_BUTTON;
+    if (steep) html += warn('Steeper than ' + num(route.maxGrade * 100, 1) + ' % in places');
+    html += endGaps(route);
+    return html + '<div class="modern-hint">' + (route.auto ? 'Follows the terrain until you change a value.' : 'Changed by hand: grade points keep their share of the length when the axis changes.') +
+      ' The grade is the one after each point.</div>';
+  }
+
+  function sectionTab(route) {
+    var s = route.section;
+    return field('Width left m', 'left', s.left, 2, 0.25) + field('Width right m', 'right', s.right, 2, 0.25) +
+      select('Crossfall', 'crossfallType', s.crossfallType, [['crown', 'Crown (both sides)'], ['oneway', 'One way']]) +
+      field('Crossfall %', 'crossfall', s.crossfall * 100, 1, 0.5) +
+      field('Pavement m', 'pavement', s.pavement, 2, 0.05) +
+      field('Cut slope 1:', 'slopeCut', s.slopeCut, 2, 0.1) + field('Fill slope 1:', 'slopeFill', s.slopeFill, 2, 0.1) +
+      '<div class="modern-hint">One cross-section for the whole route. One way: positive falls to the right. The pavement is the depth from the road surface to the formation level. Starting values, not taken from a standard.</div>';
+  }
+
+  var WARN_TEXT = {
+    'curve-clipped': 'Tight curve: earthworks beyond its centre are left out',
+    'overlap': 'Earthworks overlap and count twice',
+    'band-too-small': 'Slopes do not reach the terrain within ' + MAX_BAND + ' m, volumes are too small',
+    'no-terrain': 'No terrain heights, volumes are too small'
+  };
+
+  function earthworksTab(route) {
+    var r = route.result, t = route.terrain;
+    if (!r) return '<div class="sa-empty">' + (route.job ? 'Calculating…' : 'No result') + '</div>';
+    var net = r.cut * r.bulking - r.fill;
+    var html = '<div class="sa-cf-sum"><span class="sa-cf-cut"><span class="sa-sw sa-sw-cut"></span>Cut <b>' + num(r.cut) + ' m³</b></span>' +
+      '<span class="sa-cf-fill"><span class="sa-sw sa-sw-fill"></span>Fill <b>' + num(r.fill) + ' m³</b></span></div>' +
+      '<dl class="sa-stats"><dt>' + (net >= 0 ? 'Surplus' : 'Missing') + '</dt><dd>' + num(Math.abs(net)) + ' m³' + (r.bulking !== 1 ? ' <small>as compacted fill</small>' : '') + '</dd>' +
+      '<dt>On the axis</dt><dd>cut up to ' + num(r.maxCut, 2) + ' m, fill up to ' + num(r.maxFill, 2) + ' m</dd>' +
+      '<dt>Heights</dt><dd>' + esc(t.source) + (t.pixelM ? ', ' + num(t.pixelM, t.pixelM < 10 ? 1 : 0) + ' m per pixel' : '') + '</dd>' +
+      '<dt>Datum</dt><dd>' + esc(t.datum) + '</dd>' +
+      '<dt>Grid</dt><dd>' + num(t.grid.ds, 1) + ' × ' + num(t.grid.dq, 1) + ' m</dd></dl>';
+    html += r.warnings.map(function(w) {
+      var list = w.ranges.slice(0, 4).map(function(x) { return station(x.s0) + '–' + station(x.s1); }).join(', ');
+      return warn(WARN_TEXT[w.code] + ' (station ' + list + (w.ranges.length > 4 ? ' and ' + (w.ranges.length - 4) + ' more' : '') + ')');
+    }).join('');
+    if (t.filled > 0.001) html += warn(num(t.filled * 100, 1) + ' % of the terrain points had no height and were interpolated');
+    if (t.pixelM > 5) html += warn('Coarse terrain data: volumes are only a rough guide');
+    return html + field('Fill from 1 m³ of cut', 'bulking', r.bulking, 2, 0.05) + VIEW_BUTTON + haulTable(route) + stationTable(route) +
+      '<div class="modern-hint">In-place volumes down to the formation level. Topsoil and pavement are not listed separately. Concept study, not for construction.</div>';
+  }
+
+  var TABS = [['axis', 'Axis', axisTab], ['profile', 'Profile', profileTab], ['section', 'Section', sectionTab], ['earthworks', 'Earthworks', earthworksTab]];
+
+  function card(route) {
+    var open = route.id === openRoute, r = route.result;
+    var meta = route.axis && route.axis.ok ? num(route.axis.length) + ' m' + (r ? ' · cut ' + num(r.cut) + ' · fill ' + num(r.fill) + ' m³' : route.job ? ' · calculating…' : '') : 'not valid';
+    var html = '<div class="sa-site' + (open ? ' sa-open' : '') + '"><div class="sa-site-head">' +
+      '<button type="button" class="sa-site-toggle" data-route="open" data-id="' + route.id + '" aria-expanded="' + open + '"><i data-lucide="chevron-' + (open ? 'down' : 'right') + '"></i>' +
+      '<span class="sa-site-title"><span class="sa-site-name">' + esc(route.name) + '</span><span class="sa-site-meta">' + meta + '</span></span></button>' +
+      '<span class="sa-site-actions"><button type="button" class="modern-icon-btn sa-icon-btn" data-route="zoom" data-id="' + route.id + '" title="Zoom to ' + esc(route.name) + '" aria-label="Zoom to ' + esc(route.name) + '"><i data-lucide="locate-fixed"></i></button>' +
+      '<button type="button" class="modern-icon-btn sa-icon-btn" data-route="remove" data-id="' + route.id + '" title="Remove ' + esc(route.name) + '" aria-label="Remove ' + esc(route.name) + '"><i data-lucide="trash-2"></i></button></span></div>';
+    if (open) {
+      html += '<div class="sa-site-body">' + (route.error ? '<div class="sa-warn rd-error" role="alert"><i data-lucide="circle-alert"></i><span>' + esc(route.error) + '</span></div>' : '') +
+        '<div class="sa-tabs" role="tablist">' + TABS.map(function(t) {
+          return '<button type="button" class="sa-tab' + (t[0] === openTab ? ' sa-on' : '') + '" role="tab" aria-selected="' + (t[0] === openTab) + '" data-route="tab" data-tab="' + t[0] + '">' + t[1] + '</button>';
+        }).join('') + '</div>' + TABS.find(function(t) { return t[0] === openTab; })[2](route) + '</div>';
+    }
+    return html + '</div>';
+  }
+
+  // Selector of the focused control, to focus it again after rendering
+  function focusKey(list) {
+    var a = document.activeElement;
+    if (!a || !list.contains(a)) return null;
+    var keys = Array.from(a.attributes).filter(function(t) { return t.name.indexOf('data-') === 0; });
+    return keys.length ? a.tagName + keys.map(function(t) { return '[' + t.name + '="' + CSS.escape(t.value) + '"]'; }).join('') : null;
+  }
+
+  // Replaces the list. Not while one of its buttons is pressed: the click
+  // would be lost
+  function render() {
+    if (held) { renderLater = true; return; }
+    renderLater = false;
+    var list = byId('rdList');
+    if (!list) return;
+    var key = focusKey(list), details = list.querySelector('.rd-details'), expanded = details && details.open;
+    list.innerHTML = RD.routes.length ? RD.routes.map(card).join('') : '<div class="sa-empty">No route yet — draw one on the map.</div>';
+    details = list.querySelector('.rd-details');
+    if (details && expanded) details.open = true;
+    var again = key && list.querySelector(key);
+    if (again) again.focus({ preventScroll: true });
+    if (window.lucide) lucide.createIcons();
+    RD.afterRender.forEach(function(fn) { fn(); });
+  }
+
+  // ===============================
+  // EVENTS
+  // ===============================
+
+  function between(a, b) { return (a + b) / 2; }
+
+  function onClick(e) {
+    if (e.target.closest('[data-sa^="draw-"][data-mode]')) stopDraw();     // one drawing tool at a time
+    var b = e.target.closest('[data-route]');
+    if (!b || b.disabled) return;
+    var route = b.dataset.id ? RD.routes.find(function(r) { return r.id === Number(b.dataset.id); }) : current();
+    var i = Number(b.dataset.index), a, c;
+    switch (b.dataset.route) {
+      case 'draw':
+        if (RD.drawing) stopDraw(); else startDraw();
+        b.blur();                                  // Enter and Esc belong to the drawing
+        return;
+      case 'draw-undo': undoPoint(); return;
+      case 'draw-finish': finishDraw(); return;
+      case 'draw-cancel': stopDraw(); return;
+    }
+    if (!route) return;
+    switch (b.dataset.route) {
+      case 'open': openRoute = openRoute === route.id ? null : route.id; render(); drawMarkers(); requestRender(); break;
+      case 'tab': openTab = b.dataset.tab; render(); break;
+      case 'zoom': flyTo(route); break;
+      case 'remove': removeRoute(route); break;
+      case 'fit': route.auto = true; route.band = BAND; update(route); break;
+      case 'point-add':
+        a = route.points[i]; c = route.points[i + 1];
+        route.points.splice(i + 1, 0, { x: between(a.x, c.x), y: between(a.y, c.y), r: START_RADIUS, h: between(a.h, c.h) });
+        changedAxis(route);
+        break;
+      case 'point-remove':
+        route.points.splice(i, 1);
+        changedAxis(route);
+        break;
+      case 'grade-add':
+        a = route.grade[i]; c = route.grade[i + 1];
+        route.grade.splice(i + 1, 0, { s: between(a.s, c.s), z: between(a.z, c.z), h: 0 });
+        route.auto = false;
+        update(route);
+        break;
+      case 'grade-remove':
+        route.grade.splice(i, 1);
+        route.auto = false;
+        update(route);
+        break;
+    }
+  }
+
+  function changedAxis(route) { route.band = BAND; update(route); }
+
+  // Fields of the open route: how a value is stored and what is allowed.
+  // Anything else puts the old value back.
+  var FIELDS = {
+    radius: { min: 0, set: function(r, v, i) { r.points[i].r = v; } },
+    station: { min: 0, set: function(r, v, i) { r.grade[i].s = v; r.auto = false; } },
+    height: { set: function(r, v, i) { r.grade[i].z = v; r.auto = false; } },
+    curve: { min: 0, set: function(r, v, i) { r.grade[i].h = v; r.auto = false; } },
+    maxGrade: { min: 0.1, max: 50, set: function(r, v) { r.maxGrade = v / 100; } },
+    left: { min: 0, max: 50, set: function(r, v) { if (v + r.section.right > 0) r.section.left = v; } },
+    right: { min: 0, max: 50, set: function(r, v) { if (v + r.section.left > 0) r.section.right = v; } },
+    crossfall: { min: -20, max: 20, set: function(r, v) { r.section.crossfall = v / 100; } },
+    pavement: { min: 0, max: 5, set: function(r, v) { r.section.pavement = v; } },
+    slopeCut: { min: 0.05, max: 20, set: function(r, v) { r.section.slopeCut = v; } },
+    slopeFill: { min: 0.05, max: 20, set: function(r, v) { r.section.slopeFill = v; } },
+    bulking: { min: 0.1, max: 3, set: function(r, v) { r.bulking = v; } }
+  };
+
+  function onChange(e) {
+    var el = e.target, name = el.dataset && el.dataset.routeInput, route = current();
+    if (!name || !route) return;
+    if (name === 'source') route.source = el.value;
+    else if (name === 'crossfallType') route.section.crossfallType = el.value;
+    else {
+      var f = FIELDS[name], v = parseFloat(el.value);
+      if (!isFinite(v) || v < f.min || v > f.max) {
+        status('Allowed: ' + (f.min === undefined ? 'a number' : f.max === undefined ? f.min + ' or more' : f.min + ' to ' + f.max), 'error');
+        setTimeout(render, 0);
+        return;
+      }
+      f.set(route, v, Number(el.dataset.index));
+    }
+    // after the focus has moved on, so rendering can keep it
+    setTimeout(function() { update(route); }, 0);
+  }
+
+  function onKey(e) {
+    var tag = e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || e.target.isContentEditable) return;
+    if (!RD.drawing) return;
+    if (window.BimFirstPerson && typeof BimFirstPerson.isActive === 'function' && BimFirstPerson.isActive()) return;
+    if (e.key === 'Enter') { e.preventDefault(); finishDraw(); }
+    else if (e.key === 'Escape') { e.preventDefault(); stopDraw(); }
+    else if (e.key === 'Backspace') { e.preventDefault(); undoPoint(); }
+  }
+
+  function init() {
+    document.addEventListener('click', onClick);
+    document.addEventListener('change', onChange);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', function(e) {
+      lastPointer = e.pointerType || 'mouse';
+      held = !!(e.target.closest && e.target.closest('#rdList button'));
+    }, true);
+    ['pointerup', 'pointercancel', 'blur'].forEach(function(type) {
+      window.addEventListener(type, function(e) {
+        if (!held || (type === 'blur' && e.target !== window)) return;
+        held = false;
+        if (renderLater) setTimeout(render, 0);
+      }, true);
+    });
+
+    // A click that places or drags a point is not an element pick
+    var origSelect = BimViewer.handleIFCSelection;
+    if (typeof origSelect === 'function') {
+      BimViewer.handleIFCSelection = function() {
+        if ((RD.drawing && isTouch()) || drag || Date.now() - dragEnd < 300) return;
+        return origSelect.apply(this, arguments);
+      };
+    }
+    ['startClippingDraw', 'startClippingRectDraw'].forEach(function(name) {
+      var orig = BimViewer[name];
+      if (typeof orig === 'function') BimViewer[name] = function() { stopDraw(); return orig.apply(this, arguments); };
+    });
+
+    // The section is built by ui.js, the viewer by core.js
+    var tries = 0;
+    (function wait() {
+      if (!byId('rdList') || !viewer()) { if (++tries < 300) setTimeout(wait, 200); return; }
+      render();
+      var h = new Cesium.ScreenSpaceEventHandler(viewer().scene.canvas), T = Cesium.ScreenSpaceEventType;
+      h.setInputAction(onDown, T.LEFT_DOWN);
+      h.setInputAction(onMove, T.MOUSE_MOVE);
+      h.setInputAction(onUp, T.LEFT_UP);
+      window.addEventListener('pointerup', onUp);   // released outside the map
+    })();
+  }
+
+  // For route-profile.js
+  RD.current = current;
+  RD.preview = preview;
+  RD.markStation = markStation;
+  // Console and tests
+  RD.addRoute = addRoute;
+  RD.removeRoute = removeRoute;
+  RD.update = update;
+  RD.startDraw = startDraw;
+  RD.stopDraw = stopDraw;
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+})();

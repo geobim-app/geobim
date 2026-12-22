@@ -1,0 +1,195 @@
+/* ============================================================
+   Route — additions to site-analysis-styles.css, whose sa- classes
+   the cards, tabs, fields and the drawing bar share
+   geoBIM.app — MPL 2.0 (https://mozilla.org/MPL/2.0/)
+   Markup: ui-route-section.js, route-design.js.
+   ============================================================ */
+
+.modern-btn[data-route] svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+#rdDraw.sa-active {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 1px;
+}
+
+.rd-view-open { margin-bottom: var(--space-sm); }
+
+/* Dark scrollbar, as in the site analysis */
+.panels-panel-body:has(#rdList) { scrollbar-color: var(--border-default) transparent; }
+
+.rd-table {
+  width: 100%;
+  margin: var(--space-xs) 0 var(--space-sm);
+  border-collapse: collapse;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-table th {
+  padding: var(--space-xs) 2px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-weight: 500;
+  text-align: right;
+}
+
+.rd-table td {
+  padding: 2px;
+  text-align: right;
+}
+
+.rd-table th:first-child,
+.rd-table td:first-child { text-align: left; }
+
+/* #rdList: stronger than the input padding of panels-compact.css */
+#rdList .rd-table .modern-input {
+  width: 100%;
+  min-width: 48px;
+  max-width: 76px;
+  padding: var(--space-xs);
+  font-size: 11px;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+/* No arrows: they would cover the value in a narrow column */
+.rd-table .modern-input::-webkit-inner-spin-button,
+.rd-table .modern-input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.rd-table .rd-bad { color: var(--warning); }
+
+.rd-table td { white-space: nowrap; }
+.rd-table .rd-actions { width: 1%; }
+
+.rd-actions .sa-icon-btn {
+  display: inline-flex;
+  width: 22px;
+  min-width: 22px;
+  padding: 0;
+}
+
+.sa-tabs .sa-tab[data-route] {
+  padding: 0 2px;
+  font-size: 11px;
+}
+
+.rd-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.rd-field .modern-input {
+  width: 84px;
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 12px;
+  text-align: right;
+}
+
+.rd-field .modern-select {
+  width: auto;
+  max-width: 65%;
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 12px;
+}
+
+.rd-error { color: var(--error); }
+
+.rd-details summary {
+  min-height: 28px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rd-table .modern-input:focus-visible,
+.rd-field .modern-input:focus-visible,
+.rd-field .modern-select:focus-visible,
+.rd-details summary:focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  #rdDraw,
+  .rd-table .modern-input,
+  .rd-field .modern-input,
+  .rd-field .modern-select,
+  .rd-details summary { min-height: 44px; }
+
+  .rd-details summary { line-height: 44px; }
+
+  .rd-actions .sa-icon-btn {
+    width: 44px;
+    min-width: 44px;
+  }
+}
+
+/* ---- Elevation view (route-profile.js) ---- */
+
+.rd-view { width: min(760px, calc(100vw - 32px)); }
+
+.rd-view-cut { fill: var(--sa-cut); fill-opacity: 0.45; }
+.rd-view-fill { fill: var(--sa-fill); fill-opacity: 0.45; }
+
+.rd-view-tangent {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.rd-view-mass {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+/* Balanced stretches of the mass curve */
+.rd-view-balance {
+  stroke: var(--brand-teal);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.rd-view-balance-point {
+  fill: var(--brand-teal);
+  stroke: var(--input-bg-solid);
+  stroke-width: 2;
+}
+
+.sa-chart-grid .rd-view-zero { stroke: var(--text-muted); }
+
+.rd-view-point {
+  fill: var(--brand-teal);
+  stroke: #ffffff;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.rd-view-point.rd-on { fill: #ffffff; stroke: var(--brand-teal); }
+
+.rd-view-grab {
+  fill: transparent;
+  cursor: move;
+  touch-action: none;
+}
+
+.rd-view-grab.rd-ends { cursor: ns-resize; }
+
+/* Keeps clear of the Route panel at the left */
+@media (min-width: 721px) {
+  .rd-view { bottom: 72px; }
+}
