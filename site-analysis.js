@@ -1262,6 +1262,21 @@
     };
   }
 
+  // Applied gradings as height functions: heightAt(lon, lat, T) gives the graded
+  // orthometric height for the existing height T
+  function gradingItems() {
+    return activeGradings().map(function(site) {
+      var it = gradingItem(site);
+      return {
+        N: it.N, rect: it.rect,
+        heightAt: function(lon, lat, T) {
+          var loc = it.fr.toLocal(lon, lat), d = polyDist(loc[0], loc[1], it.ring);
+          return d > it.W ? T : gradeHeight(T, d, it.t, it.nC, it.nF);
+        }
+      };
+    });
+  }
+
   // Heights of a heightmap tile with the gradings applied (ellipsoidal in and out)
   function gradeTile(data, rect, mercator, items) {
     var st = data._structure || {};
@@ -2859,7 +2874,8 @@
   SA.exportKit = { utmProjector: utmProjector, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
                    fileBase: fileBase, download: download, status: status, num: num,
                    CUT_EPS: CUT_EPS, gradingUnit: gradingUnit, rasterCanvas: rasterCanvas, ds: ds, rgb: rgb, cssVar: cssVar,
-                   cesiumColor: cesiumColor, iconBtn: iconBtn, flyToLocal: flyToLocal };
+                   cesiumColor: cesiumColor, iconBtn: iconBtn, flyToLocal: flyToLocal,
+                   gradingItems: gradingItems, contourInterval: contourInterval, xmlEsc: xmlEsc };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

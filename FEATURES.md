@@ -134,6 +134,7 @@
 | Elevation profile | Line with any number of points, sampled every 1 m (max. 5 000 points); floating panel with SVG chart, length, Δh, min / max, up / down, max grade over 10 m, vertical exaggeration (fit, 1–10×); hovering shows the point in 3D. Export CSV and SVG. | `site-analysis.js` |
 | Grading | Level planum (balanced incl. slopes or fixed) with slopes out to the existing terrain (default cut 1:1.5, fill 1:2): R = min(max(T, t − d/nF), t + d/nC). Volumes split into planum and slopes, slope edge line, optional depth raster. Applied to the terrain itself by wrapping the active heightmap provider (Mapterhorn, ArcGIS) — imagery, models, measurements, walk mode and profile follow; Cesium World Terrain / Google 3D Tiles: hint. Profile shows existing and graded line. Export LandXML 1.2 (graded + existing TIN, UTM/ETRS89 with EPSG) and GLB (local metres, origin in `asset.extras.geobim`). | `site-analysis.js` |
 | Plot boundary check | Mark a site as plot boundary (checkbox in its card, dash-dotted outline, saved with scenes). Every grading is checked against it: overrun up to m, area, cut and fill outside, a table of the places by side with fly-to, and the area outside coloured on the map; otherwise the smallest distance to the boundary. Several marked sites count together. As fine as the grading grid. | `site-analysis-plot.js` |
+| Planned terrain export | Terrain of a site with all applied gradings inside it built in (draw a larger site around the graded one). LandXML 1.2: one TIN of the whole area. DXF R12: planned and existing contours, planum edge and slope edge as 3D polylines, planned surface as 3DFACE (at most about 50,000 plus the edges), levels and volumes as text, each on its own layer. The planum outlines are triangle edges, so the planum is level up to its edge; the outer slope edge is as fine as the grid. UTM/ETRS89 with EPSG. A note says when a grading reaches beyond the area. | `site-analysis-planned.js` |
 | Scenes | Sites, settings, layers (visibility, opacity), cut & fill settings and the profile are saved with a scene (field `siteAnalysis`, plus a summary of the results); grids are sampled again and layers recomputed when the scene is loaded. Loading a scene without the field, or "New empty scene", removes the sites. Not in share links. | `site-analysis-scenes.js`, `site-analysis.js` |
 
 ---
@@ -532,6 +533,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `site-analysis.js` | Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports |
 | `site-analysis-dxf.js` | DXF export of a site: outline, contours, heights, terrain surface |
 | `site-analysis-plot.js` | Checks gradings against a site marked as plot boundary |
+| `site-analysis-planned.js` | Export of a site with its gradings built in (LandXML, DXF) |
 | `clipping.js` | Polygon and rectangle clipping masks |
 | `pointcloud.js` | Point cloud detection, EDL, color modes, rendering presets |
 | `z-offset.js` | Per-asset vertical offset system |
