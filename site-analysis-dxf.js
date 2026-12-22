@@ -229,7 +229,7 @@
   }
 
   function credit(g) {
-    return g.sourceKey === 'mapterhorn' ? 'Terrain (c) Mapterhorn and its sources (https://mapterhorn.com/attribution)' : g.source;
+    return g.sourceKey === 'mapterhorn' ? 'Terrain (c) Mapterhorn and its sources (https://mapterhorn.com/attribution)' : kit.creditText(g);
   }
 
   // ---- Export ----

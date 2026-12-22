@@ -63,6 +63,7 @@
   function inNl(lon, lat) { return NL.some(function(r) { return inRing(lon, lat, r); }); }
   function siteInNl(site) { return inNl(site.frame.lon0, site.frame.lat0); }
 
+  // Mapterhorn only; the AHN source (site-analysis-ahn.js) is NAP
   SA.heightDatum = function(lon, lat) {
     return inNl(lon, lat) ? 'about NAP (Mapterhorn; may include trees and buildings)' : null;
   };
@@ -88,7 +89,8 @@
       '<div class="sa-field-row"><label class="modern-label-small" for="saCrs' + site.id + '">Coordinates</label>' +
       '<select id="saCrs' + site.id + '" class="modern-select" data-sa-crs>' + opt('utm', 'ETRS89 / UTM') + opt('rd', 'RD New (EPSG:28992)') + '</select></div>' +
       '<div class="sa-hint">LandXML and DXF. ' + (site.grid.sourceKey === 'mapterhorn'
-        ? 'Heights are close to NAP on open ground, but this terrain contains treetops, roofs and coarse data in places: errors of several metres are possible. Not for design.' : '') +
+        ? 'Heights are close to NAP on open ground, but this terrain contains treetops, roofs and coarse data in places: errors of several metres are possible. Not for design — analyze with AHN instead.'
+        : site.grid.sourceKey === 'ahn' ? 'Heights are NAP (AHN).' : '') +
       (choice === 'rd' ? ' RD New: RDNAPTRANS2018 grid © NSGI, CC BY 4.0.' : '') + '</div>' };
   });
 

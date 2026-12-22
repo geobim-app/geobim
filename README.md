@@ -166,7 +166,7 @@ conventions for contributors are in [CLAUDE.md](CLAUDE.md).
   MTA, Digital Reality Lab, Metron3D, Acediscovery), converted to 3D Tiles in 103 cells.
   Full credits appear in the viewer under *Data attribution*.
 - **Terrain and maps:** Mapterhorn and its sources, BKG (TopPlusOpen, basemap.de, GCG2016), Bayerische
-  Vermessungsverwaltung, swisstopo (swissBUILDINGS3D), NSGI (RDNAPTRANS2018 grid, CC BY 4.0), Esri, Cesium ion.
+  Vermessungsverwaltung, swisstopo (swissBUILDINGS3D), NSGI (RDNAPTRANS2018 grid, CC BY 4.0), AHN via PDOK (CC0), Esri, Cesium ion.
 - **Bridge monitoring demo** (`sensorthings.js`): a structural health monitoring scenario on
   [FROST-Server](https://github.com/FraunhoferIOSB/FROST-Server) (OGC SensorThings API 1.1), sensor
   typologies after U. Retze, *Beispielhafte Untersuchung zum Einsatz von Monitoringmethoden an einer
