@@ -8,7 +8,8 @@
  */
 
 // ===============================
-// Checks for route-geometry.js, route-earthworks.js, route-export.js and route-ifc.js against cases whose
+// Checks for route-geometry.js, route-earthworks.js, route-export.js, route-ifc.js and
+// route-trace.js against cases whose
 // result is known without them: closed formulas, plane geometry, a count over
 // a square grid, and the grading of the site analysis.
 //
@@ -28,6 +29,7 @@ const G = require('../route-geometry.js');
 const E = require('../route-earthworks.js');
 const X = require('../route-export.js');
 const I = require('../route-ifc.js');
+const T = require('../route-trace.js');
 
 // UTM-sized coordinates, so rounding is as in real use
 const X0 = 512345.678, Y0 = 5403210.987;
@@ -546,6 +548,64 @@ title('9i Export: IFC 4.3 (IfcAlignment)');
   abs('Station am Anfang [m]', 1005.5, Number(ifc.match(/'Station',\$,IFCLENGTHMEASURE\(([^)]+)\)/)[1]), 0, 'm');
   // parabola z = x²/200, grade from 0 to 40 %: closed formula of its length over 40 m
   abs('Länge entlang der Parabel [m]', 100 * (0.4 * Math.hypot(1, 0.4) + Math.asinh(0.4)) / 2, I.slopeLength(0, 0.4, 40), 1e-6, 'm');
+}
+
+// ---------------------------------------------------------------- 9j
+title('9j Weg nachfahren: Geraden und Bögen aus Punkten auf dem Weg');
+{
+  // fixed sequence, so every run checks the same tracks
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const walk = (P, step, noise) => {
+    const a = G.buildAxis(P.map(p => ({ x: X0 + p[0], y: Y0 + p[1], r: p[2] }))), n = a.ok && Math.ceil(a.length / step);
+    return a.ok && { axis: a, pts: Array.from({ length: n + 1 }, (_, k) => { const p = G.pointAt(a, a.length * k / n, (rnd() - 0.5) * 2 * noise); return { x: p.x, y: p.y }; }) };
+  };
+  const far = (axis, pts) => Math.max(...pts.map(p => G.locate(axis, p.x, p.y).dist));
+  const known = [[0, 0, 0], [90, 40, 45], [170, -30, 60], [300, 10, 0]];
+
+  let w = walk(known, 8, 0), f = T.fit(w.pts, 1), a = G.buildAxis(f.points);
+  same('Genaue Punkte: Tangentenpunkte', 4, f.points.length);
+  same('Genaue Punkte: Radien [m]', '45,60', f.points.slice(1, -1).map(p => p.r).join());
+  abs('Genaue Punkte: Lage der Tangentenpunkte [m]', 0, Math.max(...f.points.map((p, i) => Math.hypot(p.x - X0 - known[i][0], p.y - Y0 - known[i][1]))), 0.005, 'm');
+  abs('Genaue Punkte: Achslänge [m]', w.axis.length, a.length, 0.005, 'm');
+
+  w = walk(known, 10, 0.4); f = T.fit(w.pts, 1); a = G.buildAxis(f.points);
+  same('Punkte ±0,4 m daneben: Tangentenpunkte', 4, f.points.length);
+  abs('Punkte ±0,4 m daneben: erster Radius [m]', 45, f.points[1].r, 4, 'm');
+  abs('Gemeldeter Abstand gleich nachgemessen [m]', far(a, w.pts), f.max, 1e-6, 'm');
+  same('Gerade ±0,5 m daneben: Tangentenpunkte', 2, T.fit(walk([[0, 0, 0], [200, 30, 0]], 12, 0.5).pts, 1).points.length);
+
+  // hairpin: a half circle needs two tangent points
+  w = walk([[0, 0, 0], [100, 0, 12], [100, 24, 12], [0, 24, 0]], 5, 0); f = T.fit(w.pts, 0.3); a = G.buildAxis(f.points);
+  same('Kehre 180°: Tangentenpunkte', 4, f.points.length);
+  abs('Kehre 180°: Abstand höchstens 0,3 m', 0, far(a, w.pts), 0.3, 'm');
+  let msg = '';
+  try { T.fit([[0, 0], [50, 0], [0, 0.5]].map(p => ({ x: p[0], y: p[1] })), 1); } catch (e) { msg = e.message; }
+  same('Hin und zurück auf demselben Weg', true, /turns back/.test(msg));
+
+  // random tracks: within the tolerance, no detours, no needless points
+  let n = 0, outside = 0, detour = 0, more = 0, slow = 0;
+  while (n < 100) {
+    const m = 3 + Math.floor(rnd() * 6), P = [[0, 0, 0]];
+    for (let i = 1, az = rnd() * 6.28, x = 0, y = 0; i < m; i++, az += (rnd() - 0.5) * 3) {
+      const L = 50 + rnd() * 120;
+      x += L * Math.sin(az); y += L * Math.cos(az);
+      P.push([x, y, i < m - 1 ? 15 + rnd() * 60 : 0]);
+    }
+    w = walk(P, 6 + rnd() * 10, rnd() * 0.4);
+    if (!w) continue;
+    n++;
+    const t = Date.now();
+    f = T.fit(w.pts, 1); a = G.buildAxis(f.points);
+    slow = Math.max(slow, Date.now() - t);
+    if (!a.ok || far(a, w.pts) > 1 + 1e-6) outside++;
+    if (!a.ok || Math.abs(a.length / w.axis.length - 1) > 0.03) detour++;
+    if (f.points.length > m) more++;
+  }
+  same('100 Zufallswege: außerhalb der Toleranz 1 m', 0, outside);
+  same('100 Zufallswege: Länge mehr als 3 % anders', 0, detour);
+  abs('100 Zufallswege: mehr Tangentenpunkte als nötig', 0, more, 5);
+  abs('Längste Rechnung [ms]', 0, slow, 2000, 'ms');
 }
 
 // ---------------------------------------------------------------- 10

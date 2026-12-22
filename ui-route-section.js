@@ -20,10 +20,14 @@
 
   function getContent() {
     return `
-      <div class="modern-group">
+      <div class="modern-group rd-draw">
         <button type="button" class="modern-btn modern-btn-primary" id="rdDraw" data-route="draw" aria-pressed="false"
                 title="Draw the axis of a route: right-click or tap adds tangent points, double right-click or Enter finishes, Esc cancels">
           <i data-lucide="route"></i><span>Draw route</span>
+        </button>
+        <button type="button" class="modern-btn modern-btn-secondary" id="rdTrace" data-route="trace" aria-pressed="false"
+                title="Trace a track or a rough line: points along it become straights and curves">
+          <i data-lucide="spline"></i><span>Trace track</span>
         </button>
       </div>
       <div id="rdStatus" class="sa-status" role="status" aria-live="polite"></div>

@@ -103,12 +103,16 @@
 .rd-suggest .modern-btn { flex: 1 1 auto; }
 .rd-suggest .modern-btn svg { flex-shrink: 0; }
 
+.rd-draw,
 .rd-export {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-xs);
   margin: var(--space-sm) 0;
 }
+.rd-draw { margin-top: 0; }
+.rd-draw .modern-btn { margin: 0; padding-inline: var(--space-sm); }
+.rd-draw .modern-btn svg,
 .rd-export .modern-btn svg { flex-shrink: 0; }
 .rd-table .rd-actions { width: 1%; }
 

@@ -23,6 +23,10 @@
 // change; a new axis, width or source samples again. The strip starts 20 m
 // wide on each side and doubles until the slopes reach the terrain.
 //
+// A route can also be traced: points set along a track become straights and
+// curves (route-trace.js). The traced points stay with the route, so the
+// distance to them is shown and another tolerance can be tried.
+//
 // Map: tangent points of the open route can be dragged while the panel is
 // open. Markup: ui-route-section.js, styles: route-styles.css.
 // Needs site-analysis.js, projected-coords.js and the two route modules.
@@ -43,6 +47,7 @@
   var START_RADIUS = 20;         // m
   // Starting values for suggested radii, all editable, not from a standard
   var START_DESIGN = { speed: 30, friction: 0.15, vehicle: 15, deviation: 2 };
+  var START_TOLERANCE = 1;       // m, traced points may be this far from the axis
   var START_GRADE = 0.10;        // largest grade, decimal
   var MAX_LENGTH = 20000;        // m
   var MAX_SAMPLES = 400000;      // terrain points per route; coarser grid beyond
@@ -83,7 +88,7 @@
   // ROUTES
   // ===============================
 
-  async function addRoute(deg) {
+  async function addRoute(deg, traced) {
     var run = loads;
     try {
       var mid = deg[Math.floor(deg.length / 2)];
@@ -94,6 +99,10 @@
       var pts = deg.map(function(d) { var p = crs.forward(d[0], d[1]); return { x: p[0], y: p[1], r: 0, h: d[2] }; });
       var radii = GEO.fitRadii(pts, START_RADIUS);
       pts.forEach(function(p, i) { p.r = radii[i]; });
+      var trace = traced ? { points: pts.map(function(p) { return { x: p.x, y: p.y, h: p.h }; }), tolerance: START_TOLERANCE } : null, failed = null;
+      if (trace) {
+        try { pts = fitTrace(trace); } catch (e) { failed = e.message + '. The points are tangent points now'; }
+      }
       var route = {
         id: ++seq, name: 'Route ' + seq, crs: crs, points: pts, axis: null,
         grade: [], auto: true, maxGrade: START_GRADE, profile: null,
@@ -101,6 +110,7 @@
         design: Object.assign({}, START_DESIGN), suggested: null,
         source: nl && SA.heightSources.ahn ? 'ahn' : SA.settings.source,
         band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: [],
+        trace: trace,     // { points: [{ x, y, h }], tolerance } or null
         show3d: true      // in the terrain, see route-terrain.js
       };
       RD.routes.push(route);
@@ -108,6 +118,7 @@
       openTab = 'axis';
       render();
       await update(route);
+      if (failed && !route.job) status(failed, 'error');
       return route;
     } catch (e) {
       console.error('Route:', e);
@@ -116,9 +127,26 @@
     }
   }
 
+  // Tangent points through a traced line, heights from the nearest traced point
+  function fitTrace(trace) {
+    return ROUTE_TRACE.fit(trace.points, trace.tolerance).points.map(function(p) {
+      var near = trace.points.reduce(function(a, b) { return Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? b : a; });
+      return { x: p.x, y: p.y, r: p.r, h: near.h };
+    });
+  }
+
+  function traceAgain(route) {
+    try {
+      route.points = fitTrace(route.trace);
+      changedAxis(route);
+    } catch (e) {
+      status(e.message, 'error');
+    }
+  }
+
   function removeRoute(route) {
     if (route.job) route.job.cancelled = true;
-    route.entities.concat(route.markers).forEach(function(e) { ds().entities.remove(e); });
+    route.entities.concat(route.markers, route.dots || []).forEach(function(e) { ds().entities.remove(e); });
     RD.routes = RD.routes.filter(function(r) { return r !== route; });
     if (openRoute === route.id) openRoute = RD.routes.length ? RD.routes[RD.routes.length - 1].id : null;
     status('');
@@ -148,6 +176,7 @@
         auto: r.auto, maxGrade: r.maxGrade, section: JSON.parse(JSON.stringify(r.section)), bulking: r.bulking,
         design: Object.assign({}, r.design), source: r.source, show3d: r.show3d
       };
+      if (r.trace) out.trace = { tolerance: r.trace.tolerance, points: r.trace.points.map(function(p) { return { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 }; }) };
       if (r.result) out.summary = { lengthM: Math.round(r.axis.length * 100) / 100, cutM3: Math.round(r.result.cut), fillM3: Math.round(r.result.fill), source: r.terrain.source, datum: r.terrain.datum };
       return out;
     }) };
@@ -188,8 +217,10 @@
     takeNumbers(design, st.design, Object.keys(START_DESIGN));
     takeNumbers(nums, st, ['maxGrade', 'bulking'], { maxGrade: 100 });
     var graded = st.auto === false && list(st.grade, ['s', 'z', 'h']);
+    var trace = st.trace && list(st.trace.points, ['x', 'y']) ? { points: st.trace.points.map(function(p) { return { x: p.x, y: p.y, h: 0 }; }), tolerance: START_TOLERANCE } : null;
+    if (trace) takeNumbers(trace, st.trace, ['tolerance']);
     return {
-      id: ++seq, name: String(st.name || 'Route ' + seq).slice(0, 80), crs: crs,
+      id: ++seq, trace: trace, name: String(st.name || 'Route ' + seq).slice(0, 80), crs: crs,
       points: st.points.map(function(p) { return { x: p.x, y: p.y, r: p.r, h: isNum(p.h) ? p.h : 0 }; }), axis: null,
       grade: graded ? st.grade.map(function(g) { return { s: g.s, z: g.z, h: g.h }; }) : [], auto: !graded,
       maxGrade: nums.maxGrade || START_GRADE, profile: null, section: section, bulking: nums.bulking || 1,
@@ -417,9 +448,30 @@
     requestRender();
   }
 
+  // Traced points as small dots, only on the open route. They never move, so
+  // they are not drawn again while a tangent point is dragged
+  function drawTrace(route) {
+    var on = route.trace && route.id === openRoute;
+    if (on && !route.dots) {
+      route.dots = route.trace.points.map(function(p) {
+        return ds().entities.add({
+          position: toCartesian(route, p.x, p.y),
+          point: { pixelSize: 5, color: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 1,
+                   heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY }
+        });
+      });
+    } else if (!on) dropDots(route);
+  }
+
+  function dropDots(route) {
+    (route.dots || []).forEach(function(e) { ds().entities.remove(e); });
+    route.dots = null;
+  }
+
   // Tangent points, only on the open route
   function drawMarkers() {
     RD.routes.forEach(function(route) {
+      drawTrace(route);
       route.markers.forEach(function(e) { ds().entities.remove(e); });
       route.markers = [];
       if (route.id !== openRoute) return;
@@ -548,13 +600,14 @@
   // DRAWING
   // ===============================
 
-  function startDraw() {
+  // trace: the points lie on the track instead of being tangent points
+  function startDraw(trace) {
     if (!viewer()) return;
     if (BimViewer.clipping && BimViewer.clipping.isDrawing) { status('Finish or cancel the clipping polygon first', 'error'); return; }
     if (SA.drawing) SA.stopDraw();
     stopDraw();
     status('');
-    var d = RD.drawing = { points: [], mouse: null, lastRight: 0, markers: [] };
+    var d = RD.drawing = { trace: trace === true, points: [], mouse: null, lastRight: 0, markers: [] };
     d.handler = new Cesium.ScreenSpaceEventHandler(viewer().scene.canvas);
     d.preview = ds().entities.add({
       polyline: {
@@ -620,9 +673,9 @@
   function finishDraw() {
     var d = RD.drawing;
     if (!d || d.points.length < 2) return;
-    var pts = d.points;
+    var pts = d.points, trace = d.trace;
     stopDraw();
-    return addRoute(pts);
+    return addRoute(pts, trace);
   }
 
   function showDrawBar() {
@@ -645,15 +698,18 @@
 
   function updateDrawBar() {
     var n = RD.drawing.points.length;
-    byId('rdDrawText').textContent = 'Route · ' + n + ' point' + (n === 1 ? '' : 's') + ' — right-click or tap adds points, double right-click or Enter finishes';
+    byId('rdDrawText').textContent = (RD.drawing.trace ? 'Track · ' : 'Route · ') + n + ' point' + (n === 1 ? '' : 's') +
+      (RD.drawing.trace ? ' — right-click or tap along the middle of the track, closer together in curves' : ' — right-click or tap adds points') + ', double right-click or Enter finishes';
     drawBar.querySelector('[data-route="draw-finish"]').disabled = n < 2;
   }
 
   function renderDrawState() {
-    var b = byId('rdDraw'), on = !!RD.drawing;
-    if (!b) return;
-    b.classList.toggle('sa-active', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    [['rdDraw', false], ['rdTrace', true]].forEach(function(t) {
+      var b = byId(t[0]), on = !!RD.drawing && RD.drawing.trace === t[1];
+      if (!b) return;
+      b.classList.toggle('sa-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
 
   // ===============================
@@ -723,6 +779,25 @@
     }
   }
 
+  // Traced line: how far the axis is from it, also after changes by hand
+  function traceBlock(route) {
+    if (!route.trace) return '';
+    var far = null, vehicle = route.design.vehicle, tight = [];
+    if (route.axis && route.axis.ok) {
+      route.trace.points.forEach(function(p) { var at = GEO.locate(route.axis, p.x, p.y); if (!far || at.dist > far.dist) far = at; });
+      route.axis.points.forEach(function(q, i) { if (Math.abs(q.delta) > 0.02 && route.points[i].r < vehicle) tight.push(i + 1); });
+    }
+    return '<div class="rd-parts-title">Traced track</div>' +
+      '<dl class="sa-stats"><dt>Traced points</dt><dd>' + route.trace.points.length + '</dd>' +
+      (far ? '<dt>Farthest from the axis</dt><dd>' + num(far.dist, 2) + ' m <small>at station ' + station(far.s) + '</small></dd>' : '') + '</dl>' +
+      (far && far.dist > route.trace.tolerance + 0.005 ? warn('The axis is farther from the track than ' + num(route.trace.tolerance, 1) + ' m') : '') +
+      (tight.length ? warn('Radius at point ' + tight.join(', ') + ' is below the ' + num(vehicle, 1) + ' m the vehicles need (see assumptions)') : '') +
+      field('Axis within m of the track', 'tolerance', route.trace.tolerance, 1, 0.5) +
+      '<div class="rd-suggest"><button type="button" class="modern-btn modern-btn-secondary" data-route="trace-fit" title="New tangent points and radii from the traced points, replaces changes made by hand"><i data-lucide="spline"></i><span>Fit again</span></button>' +
+      '<button type="button" class="modern-btn modern-btn-secondary" data-route="trace-drop" title="Keeps the axis and removes the traced points"><i data-lucide="x"></i><span>Forget track</span></button></div>' +
+      '<div class="modern-hint">A larger distance gives fewer and longer elements. Only the traced points count, shown as white dots.</div>';
+  }
+
   function axisTab(route) {
     var a = route.axis, last = route.points.length - 1, d = route.design;
     var hints = route.suggested && route.suggested.key === suggestKey(route) ? route.suggested : null;
@@ -756,7 +831,7 @@
             (el.k0 ? num(1 / Math.abs(el.k0), 1) : '–') + '</td></tr>';
         }).join('') + '</tbody></table></details>';
     }
-    return html + '<div class="modern-hint">Drag the points on the map to move the route.</div>';
+    return html + traceBlock(route) + '<div class="modern-hint">Drag the points on the map to move the route.</div>';
   }
 
   function sourceOptions() {
@@ -968,7 +1043,9 @@
     var i = Number(b.dataset.index), a, c;
     switch (b.dataset.route) {
       case 'draw':
-        if (RD.drawing) stopDraw(); else startDraw();
+      case 'trace':
+        a = b.dataset.route === 'trace';
+        if (RD.drawing && RD.drawing.trace === a) stopDraw(); else startDraw(a);
         b.blur();                                  // Enter and Esc belong to the drawing
         return;
       case 'draw-undo': undoPoint(); return;
@@ -988,6 +1065,8 @@
         route.suggested = null;
         changedAxis(route);
         break;
+      case 'trace-fit': traceAgain(route); break;
+      case 'trace-drop': route.trace = null; dropDots(route); render(); requestRender(); break;
       case 'part-passing': addPart(route, PASSING.wider); break;
       case 'part-add': addPart(route, 0); break;
       case 'part-remove': removePart(route, i); break;
@@ -1025,6 +1104,7 @@
     friction: { min: 0.02, max: 0.6, design: true, set: function(r, v) { r.design.friction = v; } },
     vehicle: { min: 0, max: 200, design: true, set: function(r, v) { r.design.vehicle = v; } },
     deviation: { min: 0.1, max: 100, design: true, set: function(r, v) { r.design.deviation = v; } },
+    tolerance: { min: 0.1, max: 50, design: true, set: function(r, v) { r.trace.tolerance = v; } },
     station: { min: 0, set: function(r, v, i) { r.grade[i].s = v; r.auto = false; } },
     height: { set: function(r, v, i) { r.grade[i].z = v; r.auto = false; } },
     curve: { min: 0, set: function(r, v, i) { r.grade[i].h = v; r.auto = false; } },
