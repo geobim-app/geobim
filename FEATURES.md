@@ -151,6 +151,7 @@
 | Cross-section | Widths, crossfall (crown or one way), pavement depth, cut and fill slopes. One section for the whole route. | `route-design.js`, `route-earthworks.js` |
 | Earthworks | Cut, fill, surplus or missing volume, greatest cut and fill on the axis; warnings with stations (tight curves, overlapping slopes, missing heights). Height sources as in the site analysis. Concept study, not for construction. | `route-design.js`, `route-earthworks.js` |
 | Elevation View | Gradient over the terrain with cut and fill, mass curve below; grade points are dragged with live volumes, the pointer shows the station on the map. Phones: view only. | `route-profile.js` |
+| Cross-section View | Terrain, formation level, slopes, pavement and areas of cut and fill at one station, same scale in both directions; follows the pointer in the elevation view or a typed station, shown as a line on the map. | `route-section-view.js`, `route-earthworks.js` |
 | Haulage | Balanced stretches of the mass curve with volume, direction and average haul, and where earth is left over or missing. | `route-earthworks.js`, `route-design.js`, `route-profile.js` |
 | Volumes per Section | Table with cut, fill and mass curve in even steps along the route. | `route-design.js`, `route-earthworks.js` |
 | Checks | `node tools/route-check.js` compares the calculation with cases of known result. | `tools/route-check.js` |
@@ -560,6 +561,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `route-earthworks.js` | Cross-section, cut and fill along a route, pure calculation |
 | `route-design.js` | Panel “Route”: drawing, terrain heights, result in panel and map |
 | `route-profile.js` | Elevation view of a route: gradient, mass curve, dragging grade points |
+| `route-section-view.js` | Cross-section of a route at one station |
 | `ui-route-section.js` | Markup of the “Route” section |
 | `clipping.js` | Polygon and rectangle clipping masks |
 | `pointcloud.js` | Point cloud detection, EDL, color modes, rendering presets |

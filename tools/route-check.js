@@ -320,6 +320,35 @@ title('9c Transport: Ausgleich und Förderweite aus der Massenlinie');
   rel('Trasse aus Fall 6: Rest = Ende der Massenlinie [m³]', base.slices.at(-1).mass, h.end, 1e-9);
 }
 
+// ---------------------------------------------------------------- 9d
+title('9d Querschnitt: gezeichnete Flächen gegen Handrechnung und Massenrechnung');
+{
+  const make = (axis, prof, sec, terrain, opts) => {
+    const grid = E.layout(axis, sec, opts), T = Float64Array.from(grid.x, (x, i) => terrain(x, grid.y[i], i, grid));
+    const res = E.compute(grid, prof, sec, T);
+    return { grid, res, at: s => E.sectionAt(grid, res, sec, T, s), T };
+  };
+  const kinks = cs => cs.pts.filter((p, i) => i && i < cs.pts.length - 1 && Math.abs((p.r - cs.pts[i - 1].r) / (p.q - cs.pts[i - 1].q) - (cs.pts[i + 1].r - p.r) / (cs.pts[i + 1].q - p.q)) > 1e-6).map(p => `${p.q.toFixed(3)}/${p.r.toFixed(3)}`).join(' ');
+  const axis = straight(60);
+  // dam 1.7 m high, 2 m to both sides, 1:2
+  let m = make(axis, level(axis, 301.7), section({}), () => 300);
+  same('Damm: Knickpunkte q/z', '-5.400/300.000 -2.000/301.700 2.000/301.700 5.400/300.000', kinks(m.at(30)));
+  rel('Damm: Fläche [m²]', 4 * 1.7 + 2 * 1.7 * 1.7, m.at(30).fillArea, 1e-9);
+  abs('Station 30: nächste Scheibe [m]', 30, m.at(30).s, 0.5 + 1e-9, 'm');
+  // terrain falls 1:5 to the right through the axis: cut left (1:1.5), fill
+  // right (1:2). Feet: 2 + 0.4/(1/1.5 − 1/5) and 2 + 0.4/(1/2 − 1/5)
+  m = make(axis, level(axis, 300), section({}), (x, y, i, g) => 300 - g.q[i % g.nq] / 5);
+  same('Hanganschnitt: Knickpunkte q/z', `${(-2 - 0.4 / (2 / 3 - 0.2)).toFixed(3)}/300.571 -2.000/300.000 2.000/300.000 ${(2 + 0.4 / 0.3).toFixed(3)}/299.333`, kinks(m.at(30)));
+  rel('Hanganschnitt: Abtrag [m²]', 0.4 * (2 + 0.4 / (2 / 3 - 0.2)) / 2, m.at(30).cutArea, 1e-6);
+  rel('Hanganschnitt: Auftrag [m²]', 0.4 * (2 + 0.4 / 0.3) / 2, m.at(30).fillArea, 1e-6);
+  // every slice of the winding route, and a bend whose slopes pass its centre
+  const worst = q => q.res.slices.reduce((w, sl) => { const c = q.at(sl.s); return Math.max(w, Math.abs(c.cutArea - sl.cutArea), Math.abs(c.fillArea - sl.fillArea)); }, 0);
+  abs('Trasse aus Fall 6, alle Scheiben [m²]', 0, worst(make(wavy, wavyZ, wavySec, hilly, { band: 25 })), 1e-9, 'm²');
+  const tight = bend(8, 1.2, 40), cl = make(tight, level(tight, 306), section({}), () => 300);
+  same('enge Kurve: Mittelpunkt überschritten', true, cl.res.slices.some(s => s.clipped));
+  abs('enge Kurve, alle Scheiben [m²]', 0, worst(cl), 1e-9, 'm²');
+}
+
 // ---------------------------------------------------------------- 10
 title('10 Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
 {

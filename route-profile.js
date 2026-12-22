@@ -32,7 +32,7 @@
   var GEO = ROUTE_GEOMETRY, EARTH = ROUTE_EARTHWORKS, num = BimViewer.siteAnalysis.exportKit.num, esc = BimViewer.siteAnalysis.exportKit.esc;
 
   var PAD = { left: 56, right: 14, top: 14 };
-  var H_VIEW = 190, H_GAP = 26, H_MASS = 84, H_AXIS = 22;   // px
+  var H_VIEW = 190, H_GAP = 26, H_MASS = 84, H_AXIS = 22;   // px, H_VIEW and H_MASS smaller on phones
   var MAX_POINTS = 1200;         // per drawn line
   var MIN_GAP = 5;               // m between grade points while dragging
   var LIVE_MS = 60;              // slower than this: volumes only on release
@@ -54,13 +54,15 @@
     panel.setAttribute('aria-label', 'Elevation view of the route');
     panel.innerHTML =
       '<div class="sa-profile-header"><i data-lucide="chart-line"></i><span class="sa-profile-title" id="rdViewTitle"></span>' +
+      '<button type="button" class="modern-icon-btn" id="rdViewSection" title="Cross-section" aria-label="Cross-section"><i data-lucide="mountain"></i></button>' +
       '<button type="button" class="modern-icon-btn" id="rdViewClose" title="Close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
       '<div class="sa-profile-stats" id="rdViewStats"></div>' +
       '<div class="sa-profile-chart" id="rdViewChart"></div>' +
       '<div class="sa-profile-readout" id="rdViewReadout"></div>';
     document.body.appendChild(panel);
     byId('rdViewClose').addEventListener('click', close);
-    makeMovable(panel.querySelector('.sa-profile-header'));
+    makeMovable(panel, panel.querySelector('.sa-profile-header'));
+    byId('rdViewSection').addEventListener('click', function() { if (RD.toggleSection) RD.toggleSection(); });
     var holder = byId('rdViewChart');
     holder.addEventListener('pointerdown', onDown);
     holder.addEventListener('pointermove', function(e) { if (!drag) hover(e); });
@@ -68,15 +70,15 @@
     if (window.lucide) lucide.createIcons();
   }
 
-  function makeMovable(head) {
+  function makeMovable(box, head) {
     head.addEventListener('pointerdown', function(e) {
-      if (e.target.closest('button')) return;
-      var r = panel.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+      if (e.target.closest('button, input')) return;
+      var r = box.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
       head.setPointerCapture(e.pointerId);
       function move(ev) {
-        panel.style.left = clamp(ev.clientX - dx, 0, Math.max(0, window.innerWidth - r.width)) + 'px';
-        panel.style.top = clamp(ev.clientY - dy, 0, window.innerHeight - 40) + 'px';
-        panel.style.right = panel.style.bottom = 'auto';
+        box.style.left = clamp(ev.clientX - dx, 0, Math.max(0, window.innerWidth - r.width)) + 'px';
+        box.style.top = clamp(ev.clientY - dy, 0, window.innerHeight - 40) + 'px';
+        box.style.right = box.style.bottom = 'auto';
       }
       function up() {
         head.removeEventListener('pointermove', move);
@@ -95,6 +97,7 @@
     // the bottom sheet of the panel UI would cover it
     if (phone.matches && window.BimPanelsUI && BimPanelsUI.close) BimPanelsUI.close('route');
     render();
+    RD.afterOpenView.forEach(function(fn) { fn(); });
   }
 
   function close() {
@@ -172,6 +175,8 @@
   }
 
   function draw(route) {
+    H_VIEW = phone.matches ? 140 : 190;
+    H_MASS = phone.matches ? 64 : 84;
     var holder = byId('rdViewChart'), W = Math.max(300, holder.clientWidth - 16);
     var rows = series(route), a = route.axis, right = W - PAD.right;
     var yr = drag ? drag.range : range(rows.map(function(r) { return r.T; }).concat(rows.map(function(r) { return r.P; }), route.grade.map(function(p) { return p.z; })), 2);
@@ -293,7 +298,12 @@
     readout('Station ' + num(row.s, 1) + ' m · terrain ' + num(row.T, 2) + ' m' +
       (isFinite(row.z) ? ' · gradient ' + num(row.z, 2) + ' m (' + num(GEO.gradientAt(route.profile, row.s).g * 100, 1) + ' %) · ' + (dh >= 0 ? 'cut ' : 'fill ') + num(Math.abs(dh), 2) + ' m to formation' : '') +
       (isFinite(row.mass) ? ' · mass curve ' + num(row.mass) + ' m³' : ''));
-    RD.markStation(route, row.s);
+    station(route, row.s);
+  }
+
+  function station(route, s) {
+    RD.markStation(route, s);
+    RD.afterStation.forEach(function(fn) { fn(route, s); });
   }
 
   function hideCursor() {
@@ -347,7 +357,7 @@
     readout('Station ' + num(p.s, 1) + ' m · height ' + num(p.z, 2) + ' m · grade ' +
       (i > 0 ? num(g.g1 * 100, 1) + ' %' : '') + (i > 0 && i < last ? ' / ' : '') + (i < last ? num(g.g2 * 100, 1) + ' %' : '') +
       (i > 0 && i < last ? ' · radius ' + num(p.h) + ' m' + (p.h < drag.from[i].h ? ' (reduced to fit)' : '') : ''));
-    RD.markStation(route, p.s);
+    station(route, p.s);
   }
 
   function onUp(e) {
@@ -370,6 +380,11 @@
   }
 
   // ===============================
+
+  // For route-section-view.js
+  RD.viewKit = { el: el, niceStep: niceStep, path: path, makeMovable: makeMovable };
+  RD.afterStation = [];
+  RD.afterOpenView = [];
 
   RD.afterRender.push(render);
   RD.openView = open;

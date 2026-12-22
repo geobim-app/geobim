@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "7497737",
+ "commit": "32d1dcd",
  "commitDate": "2026-12-22",
  "branch": "feat/route-design",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 21,
+ "unreleased": 22,
  "cesium": "1.147",
  "counts": {
-  "scripts": 124,
-  "local": 117,
+  "scripts": 125,
+  "local": 118,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 129,
-  "jsLines": 57737,
+  "jsFiles": 130,
+  "jsLines": 58049,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 43,
@@ -171,9 +171,9 @@
    "id": 8,
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
-   "count": 19,
+   "count": 20,
    "from": 67,
-   "to": 85,
+   "to": 86,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -190,6 +190,7 @@
     "route-earthworks.js",
     "route-design.js",
     "route-profile.js",
+    "route-section-view.js",
     "ui-z-offset-extension.js",
     "clipping-planes.js",
     "alignment-section.js",
@@ -201,8 +202,8 @@
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
    "count": 17,
-   "from": 86,
-   "to": 102,
+   "from": 87,
+   "to": 103,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -228,8 +229,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 103,
-   "to": 109,
+   "from": 104,
+   "to": 110,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -245,8 +246,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 110,
-   "to": 112,
+   "from": 111,
+   "to": 113,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -258,8 +259,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 113,
-   "to": 121,
+   "from": 114,
+   "to": 122,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -277,8 +278,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 3,
-   "from": 122,
-   "to": 124,
+   "from": 123,
+   "to": 125,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -774,6 +775,12 @@
    "group": 8
   },
   {
+   "file": "route-section-view.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
    "file": "ui-z-offset-extension.js",
    "local": true,
    "v": true,
@@ -1084,7 +1091,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.303,
+ "largestShare": 0.301,
  "rules": [
   {
    "n": 1,
@@ -1165,7 +1172,7 @@
  "findings": [
   {
    "id": "module-reference",
-   "title": "32 von 117 lokalen Skripten fehlen in der Module Reference",
+   "title": "32 von 118 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1204,9 +1211,10 @@
   },
   {
    "id": "unreleased",
-   "title": "21 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "22 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Querschnitt an jeder Station",
     "Route: Transportweiten aus der Massenlinie",
     "Route: Höhenplan und Massenlinie",
     "Route: Trasse mit Massen entwerfen",

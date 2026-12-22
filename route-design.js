@@ -53,7 +53,7 @@
     afterRender: []     // hooks for extension modules (route-profile.js)
   };
   var openRoute = null, openTab = 'axis';
-  var seq = 0, source = null, drawBar = null, drag = null, dragEnd = 0, cameraTimer = null, stationMark = null;
+  var seq = 0, source = null, drawBar = null, drag = null, dragEnd = 0, cameraTimer = null, stationMark = null, sectionMark = null, sectionTimer = null;
   var lastPointer = 'mouse', held = false, renderLater = false;
 
   function viewer() { return BimViewer.viewer; }
@@ -347,6 +347,29 @@
     stationMark.show = !!p;
     if (p) stationMark.position = toCartesian(route, p.x, p.y);
     requestRender();
+  }
+
+  // Line on the map across the earthworks of a cross-section (sectionAt of
+  // route-earthworks.js), null takes it away. Lines on the terrain are slow to
+  // build, so it follows a moving pointer with a delay.
+  function markSection(route, cs) {
+    clearTimeout(sectionTimer);
+    if (!route) {
+      if (sectionMark) { sectionMark.show = false; requestRender(); }
+      return;
+    }
+    sectionTimer = setTimeout(function() {
+      var ends = [cs.qLeft, cs.qRight].map(function(q) { return toCartesian(route, cs.x + q * Math.cos(cs.az), cs.y - q * Math.sin(cs.az)); });
+      if (!sectionMark) {
+        sectionMark = ds().entities.add({
+          polyline: { positions: ends, width: 8, clampToGround: true,
+                      material: new Cesium.PolylineOutlineMaterialProperty({ color: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 2 }) }
+        });
+      }
+      sectionMark.polyline.positions = ends;
+      sectionMark.show = true;
+      requestRender();
+    }, 80);
   }
 
   function flyTo(route) {
@@ -884,6 +907,7 @@
   RD.current = current;
   RD.preview = preview;
   RD.markStation = markStation;
+  RD.markSection = markSection;
   // Console and tests
   RD.addRoute = addRoute;
   RD.removeRoute = removeRoute;

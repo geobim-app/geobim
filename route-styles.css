@@ -193,3 +193,26 @@
 @media (min-width: 721px) {
   .rd-view { bottom: 72px; }
 }
+
+/* ---- Cross-section (route-section-view.js) ---- */
+
+.rd-section-view {
+  width: min(480px, calc(100vw - 32px));
+  top: 56px;
+  bottom: auto;
+}
+
+.rd-section-view .rd-station-input {
+  width: 84px;
+  flex: none;
+  text-align: right;
+}
+
+.rd-section-pavement { fill: #9aa0a6; }
+.rd-sw-pavement { background: #9aa0a6; }
+
+@media (max-width: 720px) {
+  .rd-section-view .sa-profile-title { display: none; }
+  .rd-section-view .sa-profile-header { justify-content: flex-end; }
+  .rd-section-view .sa-profile-header > svg { margin-right: auto; }
+}
