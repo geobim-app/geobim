@@ -244,6 +244,25 @@ var ROUTE_GEOMETRY = (function() {
     return { z: p.z + grade * (s - p.s), g: grade };
   }
 
+  // Vertical curves that fit between their neighbours: where two overlap, both
+  // radii shrink by the same factor (rounded down). Used while grade points
+  // are dragged. Returns a new list, everything else unchanged.
+  function fitCurves(points) {
+    var out = points.map(function(p) { return { s: p.s, z: p.z, h: p.h || 0 }; }), n = out.length;
+    function bend(i) {
+      if (i < 1 || i > n - 2) return 0;
+      var a = out[i - 1], p = out[i], b = out[i + 1];
+      return Math.abs((b.z - p.z) / (b.s - p.s) - (p.z - a.z) / (p.s - a.s)) / 2;
+    }
+    for (var i = 0; i + 1 < n; i++) {
+      var need = out[i].h * bend(i) + out[i + 1].h * bend(i + 1), room = out[i + 1].s - out[i].s;
+      if (need <= room) continue;
+      out[i].h = Math.floor(out[i].h * room / need);
+      out[i + 1].h = Math.floor(out[i + 1].h * room / need);
+    }
+    return out;
+  }
+
   // First gradient along the terrain. terrain: [{ s, z }] in order, z may be
   // NaN; start / end: stations of the axis; o: { maxGrade (decimal), h (radius
   // of the vertical curves), window, step, tolerance (m) }. The terrain is
@@ -311,7 +330,7 @@ var ROUTE_GEOMETRY = (function() {
     });
   }
 
-  return { fitRadii: fitRadii, fitProfile: fitProfile, buildAxis: buildAxis, elementAt: elementAt, pointAt: pointAt, locate: locate,
+  return { fitRadii: fitRadii, fitProfile: fitProfile, fitCurves: fitCurves, buildAxis: buildAxis, elementAt: elementAt, pointAt: pointAt, locate: locate,
            buildProfile: buildProfile, gradientAt: gradientAt };
 })();
 

@@ -16,6 +16,11 @@
   outline-offset: 1px;
 }
 
+.rd-view-open { margin-bottom: var(--space-sm); }
+
+/* Dark scrollbar, as in the site analysis */
+.panels-panel-body:has(#rdList) { scrollbar-color: var(--border-default) transparent; }
+
 .rd-table {
   width: 100%;
   margin: var(--space-xs) 0 var(--space-sm);
@@ -131,4 +136,47 @@
     width: 44px;
     min-width: 44px;
   }
+}
+
+/* ---- Elevation view (route-profile.js) ---- */
+
+.rd-view { width: min(760px, calc(100vw - 32px)); }
+
+.rd-view-cut { fill: var(--sa-cut); fill-opacity: 0.45; }
+.rd-view-fill { fill: var(--sa-fill); fill-opacity: 0.45; }
+
+.rd-view-tangent {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.rd-view-mass {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+.sa-chart-grid .rd-view-zero { stroke: var(--text-muted); }
+
+.rd-view-point {
+  fill: var(--brand-teal);
+  stroke: #ffffff;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.rd-view-point.rd-on { fill: #ffffff; stroke: var(--brand-teal); }
+
+.rd-view-grab {
+  fill: transparent;
+  cursor: move;
+  touch-action: none;
+}
+
+.rd-view-grab.rd-ends { cursor: ns-resize; }
+
+/* Keeps clear of the Route panel at the left */
+@media (min-width: 721px) {
+  .rd-view { bottom: 72px; }
 }

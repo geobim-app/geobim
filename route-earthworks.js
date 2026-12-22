@@ -274,7 +274,24 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     return res;
   }
 
-  return { defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
+  // Volumes per section of the route: [{ s0, s1, cut, fill, mass }], mass at
+  // s1. Slices that cross a boundary are divided by length.
+  function byStation(result, step) {
+    var sl = result.slices, start = sl[0].s0, end = sl[sl.length - 1].s1, list = [], mass = 0;
+    var n = Math.max(1, Math.ceil((end - start) / step - 1e-9));
+    for (var i = 0; i < n; i++) list.push({ s0: start + i * step, s1: Math.min(end, start + (i + 1) * step), cut: 0, fill: 0, mass: 0 });
+    sl.forEach(function(x) {
+      for (var k = Math.max(0, Math.floor((x.s0 - start) / step)); k < n && list[k].s0 < x.s1; k++) {
+        var part = Math.max(0, Math.min(x.s1, list[k].s1) - Math.max(x.s0, list[k].s0)) / (x.s1 - x.s0);
+        list[k].cut += x.cut * part;
+        list[k].fill += x.fill * part;
+      }
+    });
+    list.forEach(function(r) { mass += r.cut * result.bulking - r.fill; r.mass = mass; });
+    return list;
+  }
+
+  return { byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
 })(typeof require === 'function' ? require('./route-geometry.js') : ROUTE_GEOMETRY);
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ROUTE_EARTHWORKS;

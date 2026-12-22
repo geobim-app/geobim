@@ -48,9 +48,12 @@
   var DOUBLE_CLICK_MS = 500;
   var GRAB_PX = { mouse: 12, touch: 26 };
 
-  var RD = BimViewer.routeDesign = { routes: [], drawing: null };
+  var RD = BimViewer.routeDesign = {
+    routes: [], drawing: null,
+    afterRender: []     // hooks for extension modules (route-profile.js)
+  };
   var openRoute = null, openTab = 'axis';
-  var seq = 0, source = null, drawBar = null, drag = null, dragEnd = 0, cameraTimer = null;
+  var seq = 0, source = null, drawBar = null, drag = null, dragEnd = 0, cameraTimer = null, stationMark = null;
   var lastPointer = 'mouse', held = false, renderLater = false;
 
   function viewer() { return BimViewer.viewer; }
@@ -196,6 +199,27 @@
     route.result = EARTH.compute(t.grid, route.profile, route.section, t.T, { bulking: route.bulking });
   }
 
+  // Calculates at once with the terrain at hand, for a gradient that is being
+  // dragged. False when that is not possible; update() has to follow.
+  function preview(route) {
+    if (route.job || !route.axis || !route.axis.ok || !route.terrain || route.terrain.key !== terrainKey(route)) return false;
+    route.error = null;
+    try {
+      evaluate(route);
+    } catch (e) {
+      route.result = null;
+      route.error = e.message;
+    }
+    return true;
+  }
+
+  // How far the earthworks reach beyond the edges
+  function reach(route) {
+    return route.result.slices.reduce(function(m, sl) {
+      return Math.max(m, -sl.qLeft - route.section.left, sl.qRight - route.section.right);
+    }, 0);
+  }
+
   async function update(route) {
     var job = newJob(route);
     route.result = null;
@@ -205,7 +229,7 @@
       if (!route.axis.ok) throw new Error(errorText(route.axis.errors[0], 'The curves'));
       if (route.axis.length > MAX_LENGTH) throw new Error('The route is longer than ' + MAX_LENGTH / 1000 + ' km');
       drawAxis(route);
-      for (;;) {
+      for (var grown = false;;) {
         if (!route.terrain || route.terrain.key !== terrainKey(route)) {
           status('Loading terrain…');
           render();
@@ -213,8 +237,11 @@
         }
         evaluate(route);
         var narrow = route.result.warnings.some(function(w) { return w.code === 'band-too-small'; });
-        if (!narrow || route.band >= MAX_BAND) break;
-        route.band *= 2;
+        if (narrow && route.band < MAX_BAND) { route.band *= 2; grown = true; continue; }
+        // back to a narrow strip (and fine grid) when the slopes allow it, so
+        // the result does not depend on what was tried before
+        if (grown || route.band <= BAND || reach(route) > route.band / 2 - 1) break;
+        route.band /= 2;
       }
       status('');
     } catch (e) {
@@ -305,6 +332,21 @@
         }));
       });
     });
+  }
+
+  // Marks a station on the map, null takes the mark away
+  function markStation(route, s) {
+    var p = s === null || !route.axis || !route.axis.ok ? null : GEO.pointAt(route.axis, s);
+    if (!stationMark) {
+      if (!p) return;
+      stationMark = ds().entities.add({
+        point: { pixelSize: 10, color: Cesium.Color.WHITE, outlineColor: color('--brand-teal', '#2ECFB0'), outlineWidth: 3,
+                 heightReference: Cesium.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY }
+      });
+    }
+    stationMark.show = !!p;
+    if (p) stationMark.position = toCartesian(route, p.x, p.y);
+    requestRender();
   }
 
   function flyTo(route) {
@@ -554,6 +596,17 @@
     return [['mapterhorn', 'Mapterhorn DGM']].concat(Object.keys(SA.heightSources).map(function(k) { return [k, SA.heightSources[k].label]; }), [['active', 'Active terrain']]);
   }
 
+  var VIEW_BUTTON = '<button type="button" class="modern-btn modern-btn-secondary rd-view-open" data-route="view" title="Gradient over the terrain and mass curve, with grade points to drag"><i data-lucide="chart-line"></i><span>Elevation view</span></button>';
+
+  // Table of volumes in steps that give about 20 rows
+  function stationTable(route) {
+    var raw = route.axis.length / 20, step = [5, 10, 20, 25, 50, 100, 200, 500, 1000].find(function(v) { return v >= raw; }) || 1000;
+    return '<details class="rd-details"><summary>Volumes per ' + step + ' m</summary><table class="rd-table"><thead><tr><th>To station</th><th>Cut m³</th><th>Fill m³</th><th>Mass curve m³</th></tr></thead><tbody>' +
+      EARTH.byStation(route.result, step).map(function(r) {
+        return '<tr><td>' + station(r.s1) + '</td><td>' + num(r.cut) + '</td><td>' + num(r.fill) + '</td><td>' + num(r.mass) + '</td></tr>';
+      }).join('') + '</tbody></table></details>';
+  }
+
   // The gradient does not meet the terrain at an end, e.g. because the terrain
   // rises more between the ends than the largest grade allows
   function endGaps(route) {
@@ -583,6 +636,7 @@
           iconBtn('grade-remove', i, 'trash-2', 'Remove grade point ' + (i + 1), !inner) + '</td></tr>';
       }).join('') + '</tbody></table>';
     var steep = built.some(function(p, i) { return i < last && Math.abs(p.g2) > route.maxGrade + 0.0005; });
+    html += VIEW_BUTTON;
     if (steep) html += warn('Steeper than ' + num(route.maxGrade * 100, 1) + ' % in places');
     html += endGaps(route);
     return html + '<div class="modern-hint">' + (route.auto ? 'Follows the terrain until you change a value.' : 'Changed by hand: grade points keep their share of the length when the axis changes.') +
@@ -623,7 +677,7 @@
     }).join('');
     if (t.filled > 0.001) html += warn(num(t.filled * 100, 1) + ' % of the terrain points had no height and were interpolated');
     if (t.pixelM > 5) html += warn('Coarse terrain data: volumes are only a rough guide');
-    return html + field('Fill from 1 m³ of cut', 'bulking', r.bulking, 2, 0.05) +
+    return html + field('Fill from 1 m³ of cut', 'bulking', r.bulking, 2, 0.05) + VIEW_BUTTON + stationTable(route) +
       '<div class="modern-hint">In-place volumes down to the formation level. Topsoil and pavement are not listed separately. Concept study, not for construction.</div>';
   }
 
@@ -668,6 +722,7 @@
     var again = key && list.querySelector(key);
     if (again) again.focus({ preventScroll: true });
     if (window.lucide) lucide.createIcons();
+    RD.afterRender.forEach(function(fn) { fn(); });
   }
 
   // ===============================
@@ -810,6 +865,10 @@
     })();
   }
 
+  // For route-profile.js
+  RD.current = current;
+  RD.preview = preview;
+  RD.markStation = markStation;
   // Console and tests
   RD.addRoute = addRoute;
   RD.removeRoute = removeRoute;

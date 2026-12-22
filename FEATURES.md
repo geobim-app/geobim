@@ -150,9 +150,11 @@
 | Gradient | Starts along the smoothed terrain within the largest grade; grade points with station, height and vertical curve radius in a table. | `route-design.js`, `route-geometry.js` |
 | Cross-section | Widths, crossfall (crown or one way), pavement depth, cut and fill slopes. One section for the whole route. | `route-design.js`, `route-earthworks.js` |
 | Earthworks | Cut, fill, surplus or missing volume, greatest cut and fill on the axis; warnings with stations (tight curves, overlapping slopes, missing heights). Height sources as in the site analysis. Concept study, not for construction. | `route-design.js`, `route-earthworks.js` |
+| Elevation View | Gradient over the terrain with cut and fill, mass curve below; grade points are dragged with live volumes, the pointer shows the station on the map. Phones: view only. | `route-profile.js` |
+| Volumes per Section | Table with cut, fill and mass curve in even steps along the route. | `route-design.js`, `route-earthworks.js` |
 | Checks | `node tools/route-check.js` compares the calculation with cases of known result. | `tools/route-check.js` |
 
-Not yet: elevation view, mass curve, route in the 3D terrain, saving with scenes, exports.
+Not yet: route in the 3D terrain, saving with scenes, exports.
 
 ---
 
@@ -556,6 +558,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `route-geometry.js` | Axis (straights, curves) and gradient of a route, pure calculation |
 | `route-earthworks.js` | Cross-section, cut and fill along a route, pure calculation |
 | `route-design.js` | Panel “Route”: drawing, terrain heights, result in panel and map |
+| `route-profile.js` | Elevation view of a route: gradient, mass curve, dragging grade points |
 | `ui-route-section.js` | Markup of the “Route” section |
 | `clipping.js` | Polygon and rectangle clipping masks |
 | `pointcloud.js` | Point cloud detection, EDL, color modes, rendering presets |

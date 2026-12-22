@@ -265,6 +265,24 @@ title('9  Startwerte: Radien, Gradiente aus dem Gelände, Lücken');
   same('Höhen danach', '1,1,2,3,4,5,6,7,7,7,NaN,NaN,NaN,NaN,NaN', T.join());
 }
 
+// ---------------------------------------------------------------- 9b
+title('9b Höhenplan: Ausrundungen beim Ziehen, Massen je Abschnitt');
+{
+  // ±10 % over 50 m: change of grade 0.2 at both inner points, T = H·0.1
+  const pts = [{ s: 0, z: 0, h: 0 }, { s: 50, z: 5, h: 500 }, { s: 100, z: 0, h: 500 }, { s: 150, z: 5, h: 0 }];
+  const fit = G.fitCurves(pts);
+  same('H = 500 m, T = 50 m überlappt', true, G.buildProfile(pts).errors.length > 0);
+  same('Halbmesser danach (T = 25 m)', '0,250,250,0', fit.map(p => p.h).join());
+  same('Gradiente danach', 'keine', codes(G.buildProfile(fit).errors));
+  same('passende Halbmesser bleiben', '0,200,200,0', G.fitCurves(pts.map(p => ({ ...p, h: p.h && 200 }))).map(p => p.h).join());
+
+  const rows = E.byStation(base, 20), sum = k => rows.reduce((a, r) => a + r[k], 0);
+  rel('Abtrag, Summe der Abschnitte [m³]', base.cut, sum('cut'), 1e-9);
+  rel('Auftrag, Summe der Abschnitte [m³]', base.fill, sum('fill'), 1e-9);
+  rel('Massenlinie am Ende [m³]', base.slices.at(-1).mass, rows.at(-1).mass, 1e-9);
+  abs('letzter Abschnitt endet am Achsende [m]', wavy.end, rows.at(-1).s1, 1e-9, 'm');
+}
+
 // ---------------------------------------------------------------- 10
 title('10 Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
 {
