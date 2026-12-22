@@ -1,0 +1,265 @@
+/**
+ * geoBIM.app
+ * © 2026 Christof Lorenz
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+// ===============================
+// Checks for route-geometry.js and route-earthworks.js against cases whose
+// result is known without them: closed formulas, plane geometry, a count over
+// a square grid, and the grading of the site analysis.
+//
+// The expected values are worked out here on purpose, not with functions of
+// the two modules.
+//
+// Usage:  node tools/route-check.js
+// Output: one table per case with expected value, actual value, deviation and
+//         limit. Exit code 0 all within their limits, 1 otherwise.
+// ===============================
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const G = require('../route-geometry.js');
+const E = require('../route-earthworks.js');
+
+// UTM-sized coordinates, so rounding is as in real use
+const X0 = 512345.678, Y0 = 5403210.987;
+
+let failed = 0, count = 0;
+function title(t) {
+  console.log('\n' + t);
+  console.log('  ' + 'Größe'.padEnd(50) + 'Soll'.padStart(24) + 'Ist'.padStart(24) + 'Abweichung'.padStart(14) + 'Grenze'.padStart(12));
+}
+function row(name, soll, ist, dev, limit, unit) {
+  const ok = Math.abs(dev) <= limit;             // NaN fails
+  count++;
+  if (!ok) failed++;
+  const f = v => typeof v === 'number' ? v.toFixed(4) : String(v);
+  const e = v => (v === 0 ? '0' : Math.abs(v) < 0.001 ? v.toExponential(1) : v.toFixed(4)) + (unit ? ' ' + unit : '');
+  console.log('  ' + name.padEnd(50) + f(soll).padStart(24) + f(ist).padStart(24) + e(dev).padStart(14) + e(limit).padStart(12) + (ok ? '  ok' : '  FEHLER'));
+}
+const abs = (name, soll, ist, limit, unit) => row(name, soll, ist, ist - soll, limit, unit);
+const rel = (name, soll, ist, limitPct) => row(name, soll, ist, (ist - soll) / soll * 100, limitPct, '%');
+const same = (name, soll, ist) => row(name, soll, ist, String(soll) === String(ist) ? 0 : NaN, 0);
+const codes = list => list.map(e => e.code).join(',') || 'keine';
+
+const section = o => Object.assign(E.defaults(), { crossfall: 0, pavement: 0 }, o);
+// Straight axis of length L in an odd direction
+const AZ = 0.7123;
+const straight = L => G.buildAxis([{ x: X0, y: Y0 }, { x: X0 + L * Math.sin(AZ), y: Y0 + L * Math.cos(AZ) }]);
+// Bend with the given radius and deflection, legs of length leg
+function bend(r, delta, leg) {
+  const x1 = X0 + leg * Math.sin(AZ), y1 = Y0 + leg * Math.cos(AZ);
+  return G.buildAxis([{ x: X0, y: Y0 }, { x: x1, y: y1, r }, { x: x1 + leg * Math.sin(AZ + delta), y: y1 + leg * Math.cos(AZ + delta) }]);
+}
+const level = (axis, z0, grade) => G.buildProfile([{ s: axis.start, z: z0 }, { s: axis.end, z: z0 + (grade || 0) * axis.length }]);
+function run(axis, profile, sec, terrain, opts) {
+  const grid = E.layout(axis, sec, opts);
+  return E.compute(grid, profile, sec, Float64Array.from(grid.x, (x, i) => terrain(x, grid.y[i])), opts);
+}
+
+// ---------------------------------------------------------------- 1
+title('1  Gerade, ebenes Gelände, konstanter Damm / Einschnitt: Trapezfläche × Länge');
+{
+  const L = 137.3, h = 1.73, B = 4.5, axis = straight(L), sec = section({ left: 2.5, right: 2, pavement: 0.4 });
+  let r = run(axis, level(axis, 300 + h + 0.4), sec, () => 300);
+  rel('Auftrag, h = 1,73 m, 1:2 [m³]', (B * h + 2 * h * h) * L, r.fill, 1e-6);
+  abs('Abtrag dabei [m³]', 0, r.cut, 1e-6, 'm³');
+  abs('Böschungsfuß rechts, 2 + 2·h [m]', 2 + 2 * h, r.slices[50].qRight, 1e-6, 'm');
+  r = run(axis, level(axis, 300 - h + 0.4), sec, () => 300);
+  rel('Abtrag, h = 1,73 m, 1:1,5 [m³]', (B * h + 1.5 * h * h) * L, r.cut, 1e-6);
+  abs('Massenlinie am Ende, Faktor 1,1 [m³]', (B * h + 1.5 * h * h) * L * 1.1,
+      run(axis, level(axis, 300 - h + 0.4), sec, () => 300, { bulking: 1.1 }).slices.at(-1).mass, 1e-4, 'm³');
+}
+
+// ---------------------------------------------------------------- 2
+title('2  Gerade, Gelände längs +3 %, Gradiente −2 %: von Damm in Einschnitt');
+{
+  // h(s) = 2.1 − 0.05·s: fill up to s = 42, then cut. ∫(B·h + n·h²) ds
+  const L = 100, B = 5, axis = straight(L), sec = section({ left: 2.5, right: 2.5 });
+  const along = (x, y) => (x - X0) * Math.sin(AZ) + (y - Y0) * Math.cos(AZ);
+  const r = run(axis, level(axis, 302.1, -0.02), sec, (x, y) => 300 + 0.03 * along(x, y));
+  const V = (l, n) => B * 0.05 * l * l / 2 + n * 0.05 * 0.05 * l ** 3 / 3;
+  rel('Auftrag [m³]', V(42, 2), r.fill, 0.01);
+  rel('Abtrag [m³]', V(58, 1.5), r.cut, 0.01);
+}
+
+// ---------------------------------------------------------------- 3
+title('3  Kreisbogen R = 30 m, ebenes Gelände, einseitige Querneigung 8 %: Guldin');
+{
+  // Fill section as a polygon, area and centroid by the shoelace formula
+  const h = 1.6, i = 0.08, b = 3, n = 2, hl = h + i * b, hr = h - i * b;
+  const poly = [[-b - n * hl, 0], [b + n * hr, 0], [b, hr], [-b, hl]];
+  let A = 0, S = 0;
+  poly.forEach(([x1, y1], j) => {
+    const [x2, y2] = poly[(j + 1) % 4], c = x1 * y2 - x2 * y1;
+    A += c / 2; S += (x1 + x2) * c / 6;
+  });
+  const q = S / A, R = 30, D = 100 * Math.PI / 180;
+  for (const [name, sign] of [['Rechtsbogen', 1], ['Linksbogen', -1]]) {
+    const axis = bend(R, sign * D, 60);
+    const r = run(axis, level(axis, 300 + h), section({ left: b, right: b, crossfall: i, crossfallType: 'oneway' }), () => 300);
+    const fill = r.slices.filter(s => s.k).reduce((sum, s) => sum + s.fill, 0);
+    rel(name + ', A · Weg des Schwerpunkts [m³]', A * (R - sign * q) * D, fill, 1e-6);
+  }
+  console.log(`  (ohne Krümmung wären es ${(A * R * D).toFixed(4)} m³, Schwerpunkt bei q = ${q.toFixed(3)} m)`);
+}
+
+// ---------------------------------------------------------------- 4
+title('4  Bogen und Tangenten: Anschluss in Lage und Richtung');
+{
+  // By hand: north 100, then east 100, R = 40, start at station 1000
+  const a = G.buildAxis([{ x: X0, y: Y0 }, { x: X0, y: Y0 + 100, r: 40 }, { x: X0 + 100, y: Y0 + 100 }], 1000);
+  abs('90°-Bogen R = 40: Tangentenlänge [m]', 40, a.points[1].t, 1e-9, 'm');
+  abs('Station Bogenende [m]', 1060 + 20 * Math.PI, a.points[1].s2, 1e-9, 'm');
+  const m = G.pointAt(a, 1060 + 10 * Math.PI);
+  abs('Bogenmitte, Ost − X0 [m]', 40 * (1 - Math.SQRT1_2), m.x - X0, 1e-6, 'm');
+  abs('Bogenmitte, Nord − Y0 [m]', 60 + 40 * Math.SQRT1_2, m.y - Y0, 1e-6, 'm');
+
+  // 500 random axes: gaps at the joints, and at the last tangent point
+  let seed = 7, gap = 0, turn = 0, end = 0, joints = 0, axes = 0;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  while (axes < 500) {
+    const pts = [{ x: X0, y: Y0 }];
+    let az = rnd() * 6;
+    for (let j = 0; j < 7; j++) {
+      const d = 60 + 300 * rnd(), p = pts.at(-1);
+      pts.push({ x: p.x + d * Math.sin(az), y: p.y + d * Math.cos(az), r: 10 + 90 * rnd() });
+      az += (rnd() - 0.5) * 4;
+    }
+    const ax = G.buildAxis(pts);
+    if (!ax.ok) continue;
+    axes++;
+    ax.elements.forEach((el, j) => {
+      const e = G.elementAt(el, el.length), nx = ax.elements[j + 1];
+      if (!nx) { end = Math.max(end, Math.hypot(e.x - pts.at(-1).x, e.y - pts.at(-1).y)); return; }
+      joints++;
+      gap = Math.max(gap, Math.hypot(e.x - nx.x, e.y - nx.y));
+      turn = Math.max(turn, Math.hypot(Math.sin(e.az) - Math.sin(nx.az), Math.cos(e.az) - Math.cos(nx.az)));
+    });
+  }
+  abs(`${joints} Übergänge, größter Versatz [mm]`, 0, gap * 1000, 0.1, 'mm');
+  abs('größter Knick, als Versatz auf 100 m [mm]', 0, turn * 1e5, 0.1, 'mm');
+  abs('Achsende gegen letzten Tangentenpunkt [mm]', 0, end * 1000, 0.1, 'mm');
+
+  // Tangents that do not fit: 90° at both points, 100 m apart, 70 + 50 > 100
+  const z = r => G.buildAxis([{ x: 0, y: 0 }, { x: 0, y: 200, r }, { x: 100, y: 200, r: 50 }, { x: 100, y: 0 }]);
+  same('Radius 70 neben Radius 50 auf 100 m', 'radius-too-large', codes(z(70).errors));
+  abs('größter möglicher Radius [m]', 50, z(70).errors[0].maxFirst, 1e-6, 'm');
+  same('mit diesem Radius', 'keine', codes(z(z(70).errors[0].maxFirst).errors));
+}
+
+// ---------------------------------------------------------------- 5
+title('5  Kuppe und Wanne: +4 % / −2 % und −4 % / +2 %, H = 2000 m');
+for (const [name, v] of [['Kuppe', 1], ['Wanne', -1]]) {
+  // T = 2000/2·0.06 = 60, f = 60²/4000 = 0.9; top 80 m after the start of the
+  // curve (0.04·2000), 1.6 m above it
+  const p = G.buildProfile([{ s: 0, z: 100 }, { s: 200, z: 100 + v * 8, h: 2000 }, { s: 400, z: 100 + v * 4 }]), c = p.points[1];
+  const z = s => G.gradientAt(p, s).z;
+  same(name + ': Art', v > 0 ? 'crest' : 'sag', c.type);
+  abs(name + ': Tangentenlänge T [m]', 60, c.t, 1e-9, 'm');
+  abs(name + ': Stich f [m]', 0.9, c.f, 1e-9, 'm');
+  abs(name + ': Höhe am Neigungspunkt [m]', 100 + v * 7.1, z(200), 1e-9, 'm');
+  abs(name + ': Höhe Ausrundungsanfang, s = 140 [m]', 100 + v * 5.6, z(140), 1e-9, 'm');
+  abs(name + ': Höhe Ausrundungsende, s = 260 [m]', 100 + v * 6.8, z(260), 1e-9, 'm');
+  abs(name + ': Hoch-/Tiefpunkt, s = 220 [m]', 100 + v * 7.2, z(220), 1e-9, 'm');
+  abs(name + ': Neigung dort', 0, G.gradientAt(p, 220).g, 1e-12);
+}
+{
+  const p = h => G.buildProfile([{ s: 0, z: 0 }, { s: 100, z: 4, h }, { s: 200, z: 2, h: 2000 }, { s: 300, z: 6 }]);
+  // second point: −2 % / +4 %, T = 60, leaves 40 m for the first: H = 40·2/0.06
+  same('Ausrundungen überlappen sich', 'radius-too-large', codes(p(2000).errors));
+  abs('größter möglicher Halbmesser [m]', 4000 / 3, p(2000).errors[0].maxFirst, 1e-6, 'm');
+}
+
+// ---------------------------------------------------------------- 6
+// Rolling terrain, right and left curves, vertical curve, crown
+const hilly = (x, y) => 300 + 2.2 * Math.sin((x - X0) / 31) + 1.7 * Math.cos((y - Y0) / 23) + 0.02 * (x - X0);
+const wavy = G.buildAxis([{ x: X0, y: Y0 }, { x: X0 + 90, y: Y0 + 60, r: 45 }, { x: X0 + 190, y: Y0 + 10, r: 60 }, { x: X0 + 280, y: Y0 + 80 }]);
+const wavyZ = G.buildProfile([{ s: 0, z: 302 }, { s: 150, z: 304.5, h: 1500 }, { s: wavy.end, z: 302 }]);
+const wavySec = E.defaults();
+const base = run(wavy, wavyZ, wavySec, hilly, { band: 25 });
+title('6  Raster halbiert: bewegtes Gelände, zwei Bögen, Kuppe (Soll = 0,5 × 0,25 m)');
+{
+  const fine = run(wavy, wavyZ, wavySec, hilly, { band: 25, ds: 0.5, dq: 0.25 });
+  rel('Abtrag [m³]', fine.cut, base.cut, 0.5);
+  rel('Auftrag [m³]', fine.fill, base.fill, 0.5);
+  same('Warnungen', 'keine', codes(base.warnings));
+}
+
+// ---------------------------------------------------------------- 7
+title('7  Zusatz: dieselbe Trasse, ausgezählt auf einem Quadratraster 0,2 m');
+{
+  // Every cell once, assigned to its nearest station: independent of slices
+  // and of the (1 − k·q) term
+  const a = 0.2, s = wavySec;
+  let cut = 0, fill = 0;
+  for (let x = X0 - 30; x < X0 + 310; x += a) for (let y = Y0 - 40; y < Y0 + 120; y += a) {
+    const w = G.locate(wavy, x, y);
+    if (!w.square || w.dist > 27) continue;
+    const z = G.gradientAt(wavyZ, w.s).z, P = z - 0.4 - 0.03 * Math.min(2, Math.abs(w.q)), d = Math.max(0, Math.abs(w.q) - 2);
+    const T = hilly(x, y), dh = T - Math.min(Math.max(T, P - d / s.slopeFill), P + d / s.slopeCut);
+    if (dh > 0) cut += dh * a * a; else fill -= dh * a * a;
+  }
+  rel('Abtrag [m³]', cut, base.cut, 0.2);
+  rel('Auftrag [m³]', fill, base.fill, 0.2);
+}
+
+// ---------------------------------------------------------------- 8
+title('8  Zusatz: enge Kurve, Böschung reicht über den Mittelpunkt hinaus');
+{
+  // Right curve R = 6, embankment h = 3, half width 2, 1:2 — foot at 8 m.
+  // Closed formula ∫ h(q)·(1 − q/R) dq over the part inside q < 6
+  const R = 6, h = 3, D = Math.PI / 2, axis = bend(R, D, 40), sec = section({ left: 2, right: 2 });
+  const r = run(axis, level(axis, 300 + h), sec, () => 300);
+  const F = (q0, q1, f) => { let s = 0; const n = 2000; for (let i = 0; i < n; i++) { const q = q0 + (q1 - q0) * (i + 0.5) / n; s += f(q) * (1 - q / R); } return s * (q1 - q0) / n; };
+  const want = (F(-8, -2, q => 3 + (q + 2) / 2) + F(-2, 2, () => 3) + F(2, 6, q => 3 - (q - 2) / 2)) * R * D;
+  rel('Auftrag im Bogen [m³]', want, r.slices.filter(s => s.k).reduce((sum, s) => sum + s.fill, 0), 1e-4);
+  same('Meldungen', 'curve-clipped,overlap', codes(r.warnings));
+  const c = r.warnings[0].ranges[0], e = axis.points[1];
+  abs('gemeldeter Bereich beginnt am Bogenanfang [m]', e.s1, c.s0, 1e-6, 'm');
+  abs('und endet am Bogenende [m]', e.s2, c.s1, 1e-6, 'm');
+  same('gleiche Kurve mit R = 20', 'keine', codes(run(bend(20, D, 40), level(bend(20, D, 40), 300 + h), sec, () => 300).warnings));
+  // Hairpin: legs 14 m apart, embankment feet at 8 m, so 2 m overlap
+  const hp = w => { const ax = G.buildAxis([{ x: 0, y: 0 }, { x: 0, y: 80, r: w / 2 }, { x: w, y: 80, r: w / 2 }, { x: w, y: 0 }]); return codes(run(ax, level(ax, 300 + h), sec, () => 300).warnings); };
+  same('Kehre, Schenkel 14 m auseinander', 'curve-clipped,overlap', hp(14));
+  same('Kehre, Schenkel 17 m auseinander', 'keine', hp(17));
+  same('Böschung breiter als der Streifen (3 m)', 'band-too-small', codes(run(straight(50), level(straight(50), 300 + h), sec, () => 300, { band: 3 }).warnings));
+  same('Gelände ohne Höhen', 'no-terrain', codes(run(straight(50), level(straight(50), 300 + h), sec, x => x > X0 + 20 ? NaN : 300).warnings));
+}
+
+// ---------------------------------------------------------------- 9
+title('9  Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
+{
+  // The grading also has slopes at both ends, a route does not. Terrain that
+  // only varies across the axis has the same ends for any length, so the
+  // difference between a 200 m and a 100 m planum is the route of 100 m.
+  // Site analysis without a page: it only waits for one, its grid functions work
+  const page = { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+  const ctx = { BimViewer: {}, document: page, window: { addEventListener() {} }, console, setTimeout() {}, setInterval() {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'site-analysis.js'), 'utf8'), ctx, { filename: 'site-analysis.js' });
+  const SA = ctx.BimViewer.siteAnalysis._internals;
+
+  const across = q => 300 + 0.12 * q + 0.9 * Math.sin(q / 4), z = 300.4, W = 20, cell = 0.25;
+  const grading = L => {
+    const ring = [[-3, 0], [3, 0], [3, L], [-3, L]], nx = (6 + 2 * W) / cell, ny = (L + 2 * W) / cell;
+    const T = new Float64Array(nx * ny), D = new Float64Array(nx * ny);
+    for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) {
+      const x = -3 - W + (i + 0.5) * cell, y = -W + (j + 0.5) * cell;
+      T[k] = across(x); D[k] = SA.polyDist(x, y, ring);
+    }
+    return SA.gradingVolumes({ T, D, cell, W }, z, 1.5, 2);
+  };
+  const g1 = grading(100), g2 = grading(200), axis = straight(100);
+  const r = run(axis, level(axis, z), section({ left: 3, right: 3 }), (x, y) => across((x - X0) * Math.cos(AZ) - (y - Y0) * Math.sin(AZ)));
+  rel('Abtrag je 100 m [m³]', g2.cut - g1.cut, r.cut, 0.5);
+  rel('Auftrag je 100 m [m³]', g2.fill - g1.fill, r.fill, 0.5);
+}
+
+console.log(`\n${count - failed} von ${count} Werten innerhalb der Grenze` + (failed ? `, ${failed} FEHLER` : ''));
+process.exit(failed ? 1 : 0);
