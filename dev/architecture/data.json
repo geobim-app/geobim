@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-22",
- "commit": "357f166",
+ "commit": "7497737",
  "commitDate": "2026-12-22",
  "branch": "feat/route-design",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 20,
+ "unreleased": 21,
  "cesium": "1.147",
  "counts": {
   "scripts": 124,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 129,
-  "jsLines": 57648,
+  "jsLines": 57737,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 43,
@@ -1204,9 +1204,10 @@
   },
   {
    "id": "unreleased",
-   "title": "20 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "21 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Transportweiten aus der Massenlinie",
     "Route: Höhenplan und Massenlinie",
     "Route: Trasse mit Massen entwerfen",
     "Trassierung: Rechenkern",

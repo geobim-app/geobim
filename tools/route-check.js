@@ -283,6 +283,43 @@ title('9b Höhenplan: Ausrundungen beim Ziehen, Massen je Abschnitt');
   abs('letzter Abschnitt endet am Achsende [m]', wavy.end, rows.at(-1).s1, 1e-9, 'm');
 }
 
+// ---------------------------------------------------------------- 9c
+title('9c Transport: Ausgleich und Förderweite aus der Massenlinie');
+{
+  const line = (...v) => { const p = []; for (let i = 0; i < v.length; i += 2) p.push({ s: v[i], m: v[i + 1] }); return p; };
+  const text = h => h.moves.map(m => `${m.s0}-${m.s1}:${+m.volume.toFixed(6)}${m.ahead ? '>' : '<'}${+m.haul.toFixed(6)}`).join(' ') + (h.rest ? ` Rest ${h.rest.s0}-${h.rest.s1}:${h.end}` : '');
+  // cut 10 m³/m over 100 m, fill over the next 100 m: centres 50 and 150
+  same('Abtrag vor Auftrag', '0-200:1000>100', text(E.haulage(line(0, 0, 100, 1000, 200, 0))));
+  same('Auftrag vor Abtrag', '0-200:1000<100', text(E.haulage(line(0, 0, 100, -1000, 200, 0))));
+  // fill only up to 150: the first 50 m of cut are left over, the rest moves from 75 to 125
+  same('Überschuss 500 m³', '50-150:500>50 Rest 0-50:500', text(E.haulage(line(0, 0, 100, 1000, 150, 500))));
+  same('Fehlmenge 500 m³', '50-150:500<50 Rest 0-50:-500', text(E.haulage(line(0, 0, 100, -1000, 150, -500))));
+  same('zwei Buckel: 5 + 10 m³', '0-40:15>16.666667', text(E.haulage(line(0, 0, 10, 10, 20, 5, 30, 10, 40, 0))));
+  same('Nulldurchgang im Abschnitt', '0-20:10>10 20-40:10<10', text(E.haulage(line(0, 0, 10, 10, 30, -10, 40, 0))));
+  same('nur Abtrag', ' Rest 0-100:1000', text(E.haulage(line(0, 0, 100, 1000))));
+  same('ebene Linie', '', text(E.haulage(line(0, 0, 100, 0))));
+
+  // Independent of the balancing: all earth is moved or left over, and the
+  // work is the first moment of the volumes, outside the stretches left over
+  let seed = 7, worstV = 0, worstM = 0;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 500; k++) {
+    const p = [{ s: 0, m: 0 }];
+    for (let i = 1; i < 40; i++) p.push({ s: i * 5, m: p[i - 1].m + (rnd() - 0.5) * 100 });
+    if (k % 3 === 0) p.push({ s: 200, m: 0 });
+    const h = E.haulage(p), sg = h.end < 0 ? -1 : 1;
+    let up = 0, moment = 0;
+    p.forEach((q, i) => { if (i) { const d = q.m - p[i - 1].m; up += Math.max(0, d * sg); moment -= d * (q.s + p[i - 1].s) / 2; } });
+    worstV = Math.max(worstV, Math.abs(h.moved + Math.abs(h.end) - up));
+    // moment of the whole curve = signed work − moment of the rest; only closed curves have none
+    if (h.end === 0) worstM = Math.max(worstM, Math.abs(moment - h.moves.reduce((a, m) => a + (m.ahead ? 1 : -1) * m.volume * m.haul, 0)));
+  }
+  abs('500 Zufallslinien: bewegt + Rest = Abtrag [m³]', 0, worstV, 1e-8, 'm³');
+  abs('geschlossene Linien: Förderarbeit = Moment [m⁴]', 0, worstM, 1e-7, 'm⁴');
+  const h = E.haul(base);
+  rel('Trasse aus Fall 6: Rest = Ende der Massenlinie [m³]', base.slices.at(-1).mass, h.end, 1e-9);
+}
+
 // ---------------------------------------------------------------- 10
 title('10 Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
 {

@@ -607,6 +607,21 @@
       }).join('') + '</tbody></table></details>';
   }
 
+  // Where earth goes along the route. Small moves only count in the total.
+  function haulTable(route) {
+    var h = EARTH.haul(route.result), small = Math.max(1, h.moved * 0.01);
+    var list = h.moves.filter(function(m) { return m.volume >= small; });
+    var others = h.moves.reduce(function(sum, m) { return sum + (m.volume < small ? m.volume : 0); }, 0);
+    var rest = h.rest ? num(Math.abs(h.end)) + ' m³ ' + (h.end > 0 ? 'left over from' : 'missing at') + ' station ' + station(h.rest.s0) + '–' + station(h.rest.s1) + '. ' : '';
+    if (!list.length) return '<div class="modern-hint">No earth to move along the route. ' + rest + '</div>';
+    return '<details class="rd-details"><summary>Haulage: ' + num(h.moved) + ' m³ over ' + num(h.haul) + ' m on average</summary>' +
+      '<table class="rd-table"><thead><tr><th>Stations</th><th>Volume m³</th><th>Direction</th><th>Haul m</th></tr></thead><tbody>' +
+      list.map(function(m) {
+        return '<tr><td>' + station(m.s0) + '–' + station(m.s1) + '</td><td>' + num(m.volume) + '</td><td>' + (m.ahead ? 'ahead' : 'back') + '</td><td>' + num(m.haul) + '</td></tr>';
+      }).join('') + '</tbody></table><div class="modern-hint">' + rest + (others >= 1 ? num(others) + ' m³ in small moves are not listed. ' : '') +
+      'Volumes as fill, along the axis. Cut used as fill at the same station is not contained.</div></details>';
+  }
+
   // The gradient does not meet the terrain at an end, e.g. because the terrain
   // rises more between the ends than the largest grade allows
   function endGaps(route) {
@@ -677,7 +692,7 @@
     }).join('');
     if (t.filled > 0.001) html += warn(num(t.filled * 100, 1) + ' % of the terrain points had no height and were interpolated');
     if (t.pixelM > 5) html += warn('Coarse terrain data: volumes are only a rough guide');
-    return html + field('Fill from 1 m³ of cut', 'bulking', r.bulking, 2, 0.05) + VIEW_BUTTON + stationTable(route) +
+    return html + field('Fill from 1 m³ of cut', 'bulking', r.bulking, 2, 0.05) + VIEW_BUTTON + haulTable(route) + stationTable(route) +
       '<div class="modern-hint">In-place volumes down to the formation level. Topsoil and pavement are not listed separately. Concept study, not for construction.</div>';
   }
 

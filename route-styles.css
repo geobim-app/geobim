@@ -157,6 +157,19 @@
   stroke-width: 2;
 }
 
+/* Balanced stretches of the mass curve */
+.rd-view-balance {
+  stroke: var(--brand-teal);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.rd-view-balance-point {
+  fill: var(--brand-teal);
+  stroke: var(--input-bg-solid);
+  stroke-width: 2;
+}
+
 .sa-chart-grid .rd-view-zero { stroke: var(--text-muted); }
 
 .rd-view-point {

@@ -202,7 +202,7 @@
       el('line', { x1: X(a.start + v), x2: X(a.start + v), y1: PAD.top, y2: mTop + H_MASS }, grid);
       el('text', { x: X(a.start + v), y: H - 6, class: 'sa-chart-label sa-chart-label-x' }, svg, num(a.start + v) + (v ? '' : ' m'));
     }
-    el('text', { x: PAD.left, y: mTop - 8, class: 'sa-chart-label' }, svg, 'Mass curve m³ (rising: cut, falling: fill)');
+    el('text', { x: PAD.left, y: mTop - 8, class: 'sa-chart-label' }, svg, 'Mass curve m³ (rising: cut, falling: fill; dashed: balanced stretch)');
     el('text', { x: right, y: PAD.top - 4, class: 'sa-chart-label sa-chart-note' }, svg, 'vertical ' + num(sy / sx, sy / sx < 10 ? 1 : 0) + '×');
 
     var plot = el('g', { 'clip-path': 'url(#rdViewClip)' }, svg);
@@ -214,6 +214,16 @@
       el('path', { d: path([a.start].concat(rows.map(function(r) { return r.s; }), [a.end]).map(function(s) { return [X(s), Y(GEO.gradientAt(route.profile, s).z)]; })), class: 'sa-chart-line-graded' }, plot);
     }
     if (route.result) el('path', { d: path([[X(a.start), M(0)]].concat(rows.map(function(r) { return [X(r.at), M(r.mass)]; }))), class: 'rd-view-mass' }, svg);
+
+    if (route.result) {
+      // level at which earth balances, with the stations between which it moves
+      var haul = EARTH.haul(route.result);
+      haul.moves.forEach(function(m) {
+        if (m.volume < Math.max(1, haul.moved * 0.01)) return;
+        el('line', { x1: X(m.s0), x2: X(m.s1), y1: M(m.m0), y2: M(m.m0), class: 'rd-view-balance' }, svg);
+        [m.s0, m.s1].forEach(function(s) { el('circle', { cx: X(s), cy: M(m.m0), r: 4, class: 'rd-view-balance-point' }, svg); });
+      });
+    }
 
     var cursor = el('line', { y1: PAD.top, y2: mTop + H_MASS, class: 'sa-chart-cursor hidden' }, svg);
     route.grade.forEach(function(p, i) {

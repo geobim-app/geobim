@@ -291,7 +291,71 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     return list;
   }
 
-  return { byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
+  // Haulage along the route from the mass curve [{ s, m }], straight between
+  // the points. Earth balances between two points at the same level; the level
+  // is zero up to the last zero of the curve. What is left over at the end is
+  // taken away (or brought in) as early as possible after that, so the level
+  // rises with the curve until it reaches the final value and stays there.
+  // Volume of a move = earth that has to come back to the level, its haul =
+  // area between curve and level / volume. Cut that becomes fill within the
+  // same slice is not hauled along the route and not contained.
+  // → { moves: [{ s0, s1, volume, ahead, haul, m0 }], moved, haul, end,
+  //     rest: { s0, s1 } | null }      volumes as fill, like the mass curve
+  function haulage(pts) {
+    var end = pts[pts.length - 1].m, sg = end < 0 ? -1 : 1, size = 0;
+    pts.forEach(function(p) { size = Math.max(size, Math.abs(p.m)); });
+    var tol = 1e-9 * Math.max(1, size), goal = Math.abs(end) <= tol ? 0 : Math.abs(end);
+    var list = [], lastZero = 0;
+    pts.forEach(function(p, i) {
+      var v = Math.abs(p.m) <= tol ? 0 : p.m * sg, a = list[list.length - 1];
+      if (i && a.v * v < 0) list.push({ s: a.s + (p.s - a.s) * a.v / (a.v - v), v: 0 });
+      list.push({ s: p.s, v: v });
+    });
+    list.forEach(function(p, i) { if (p.v === 0) lastZero = i; });
+
+    var level = 0, moves = [], open = null, rest = null;
+    function piece(s0, u, s1, v) {
+      var d0 = u - level, d1 = v - level;
+      if (!open) open = { s0: s0, volume: 0, area: 0, side: d0 + d1 > 0 ? 1 : -1, m0: level * sg };
+      open.area += (Math.abs(d0) + Math.abs(d1)) / 2 * (s1 - s0);
+      open.volume += Math.max(0, Math.abs(d0) - Math.abs(d1));
+      if (Math.abs(d1) <= tol) {
+        if (open.volume > tol) {
+          moves.push({ s0: open.s0, s1: s1, volume: open.volume, ahead: open.side * sg > 0, haul: open.area / open.volume, m0: open.m0 });
+        }
+        open = null;
+      }
+    }
+    for (var i = 1; i < list.length; i++) {
+      var s = list[i - 1].s, u = list[i - 1].v, S = list[i].s, v = list[i].v, max = i > lastZero ? goal : 0;
+      if (Math.abs(u - level) <= tol) u = level;
+      // back to the level within this piece
+      if ((u - level) * (v - level) < 0) {
+        var x = s + (S - s) * (level - u) / (v - u);
+        piece(s, u, x, level);
+        s = x; u = level;
+      }
+      // on the level and rising: what is left over
+      if (u === level && v > level && level < max) {
+        var to = Math.min(v, max), y = s + (S - s) * (to - u) / (v - u);
+        if (!rest) rest = { s0: s, s1: y };
+        rest.s1 = y;
+        level = u = to;
+        s = y;
+      }
+      if (Math.abs(v - level) <= tol) v = level;
+      if (u !== level || v !== level) piece(s, u, S, v);
+    }
+    var moved = 0, work = 0;
+    moves.forEach(function(m) { moved += m.volume; work += m.volume * m.haul; });
+    return { moves: moves, moved: moved, haul: moved ? work / moved : 0, end: goal * sg, rest: rest };
+  }
+
+  function haul(result) {
+    return haulage([{ s: result.slices[0].s0, m: 0 }].concat(result.slices.map(function(x) { return { s: x.s1, m: x.mass }; })));
+  }
+
+  return { haul: haul, haulage: haulage, byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
 })(typeof require === 'function' ? require('./route-geometry.js') : ROUTE_GEOMETRY);
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ROUTE_EARTHWORKS;
