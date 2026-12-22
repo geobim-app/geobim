@@ -1,20 +1,20 @@
 {
- "generated": "2026-12-19",
- "commit": "2892098",
+ "generated": "2026-12-22",
+ "commit": "abe3217",
  "commitDate": "2026-12-19",
- "branch": "fix/shadow-acne",
+ "branch": "fix/closed-contours",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 8,
+ "unreleased": 9,
  "cesium": "1.147",
  "counts": {
   "scripts": 114,
   "local": 107,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 118,
-  "jsLines": 54048,
+  "jsFiles": 119,
+  "jsLines": 54143,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 42,
@@ -964,14 +964,14 @@
  ],
  "largest": [
   {
+   "file": "site-analysis.js",
+   "lines": 2841,
+   "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
+  },
+  {
    "file": "core.js",
    "lines": 2840,
    "purpose": "Viewer initialization, asset loading, performance presets, Google/OSM, globe controls"
-  },
-  {
-   "file": "site-analysis.js",
-   "lines": 2838,
-   "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
    "file": "layerManager.js",
@@ -1134,12 +1134,13 @@
   },
   {
    "id": "unreleased",
-   "title": "8 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "9 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Architekturseite aus dem Repo",
     "Tiles komprimiert ausgeliefert",
     "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",
+    "Geschlossene Höhenlinien werden gezeichnet",
     "SSAO ohne Streifen aus der Luft",
     "Schatten ohne Streifen auf Fassaden",
     "Punktwolken in Gauß-Krüger landen nicht mehr vertauscht",

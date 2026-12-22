@@ -823,10 +823,13 @@
     var stack = [[0, pts.length - 1]];
     while (stack.length) {
       var r = stack.pop(), a = pts[r[0]], b = pts[r[1]];
-      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1e-9;
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
       var maxD = 0, idx = -1;
       for (var i = r[0] + 1; i < r[1]; i++) {
-        var d = Math.abs(dy * pts[i][0] - dx * pts[i][1] + b[0] * a[1] - b[1] * a[0]) / len;
+        // Closed line: start = end, there is no chord → distance to that point
+        var d = len > 0
+          ? Math.abs(dy * pts[i][0] - dx * pts[i][1] + b[0] * a[1] - b[1] * a[0]) / len
+          : Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]);
         if (d > maxD) { maxD = d; idx = i; }
       }
       if (maxD > tol && idx > 0) { keep[idx] = 1; stack.push([r[0], idx], [idx, r[1]]); }
