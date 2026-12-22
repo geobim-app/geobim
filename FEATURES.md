@@ -155,11 +155,12 @@
 | Cross-section View | Terrain, formation level, slopes, pavement and areas of cut and fill at one station, same scale in both directions; follows the pointer in the elevation view or a typed station, shown as a line on the map. | `route-section-view.js`, `route-earthworks.js` |
 | Route in the Terrain | Earthworks change the terrain of the map down to the formation level, the road lies on it as a surface; mountain button per route. Needs Mapterhorn or ArcGIS terrain, with a note otherwise. A route wins over a planum of the site analysis; volumes count from the original terrain. | `route-terrain.js`, `route-earthworks.js`, `site-analysis.js` |
 | Saved with Scenes | Routes with points, gradient, section and settings are saved and shared with a scene; terrain heights are loaded again. | `route-scenes.js`, `route-design.js` |
+| Export | LandXML 1.2 (alignment, profile, existing terrain and formation level as surfaces), DXF R12 (axis with true arcs, stations, edges, limits of the earthworks), CSV (stations with heights, areas, volumes), in the projected coordinates of the route. | `route-export.js`, `site-analysis-dxf.js` |
 | Haulage | Balanced stretches of the mass curve with volume, direction and average haul, and where earth is left over or missing. | `route-earthworks.js`, `route-design.js`, `route-profile.js` |
 | Volumes per Section | Table with cut, fill and mass curve in even steps along the route. | `route-design.js`, `route-earthworks.js` |
 | Checks | `node tools/route-check.js` compares the calculation with cases of known result. | `tools/route-check.js` |
 
-Not yet: exports.
+Not yet: IFC export.
 
 ---
 
@@ -566,6 +567,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `route-profile.js` | Elevation view of a route: gradient, mass curve, dragging grade points |
 | `route-section-view.js` | Cross-section of a route at one station |
 | `route-terrain.js` | Routes in the 3D terrain: changed terrain and road surface |
+| `route-export.js` | Exports a route as LandXML, DXF and CSV |
 | `route-scenes.js` | Saves routes with scenes and restores them |
 | `ui-route-section.js` | Markup of the “Route” section |
 | `clipping.js` | Polygon and rectangle clipping masks |

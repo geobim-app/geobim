@@ -272,7 +272,8 @@
     }
     if (job.cancelled) throw new Error('cancelled');
     var T = Float64Array.from(res.heights), filled = EARTH.fillGaps(grid, T);
-    route.terrain = { key: key, grid: grid, T: T, filled: filled / T.length, source: res.source, datum: res.datum, pixelM: res.pixelM };
+    route.terrain = { key: key, grid: grid, T: T, filled: filled / T.length, source: res.source, datum: res.datum, pixelM: res.pixelM,
+                      credit: res.credit || (route.source === 'mapterhorn' ? 'Terrain (c) Mapterhorn and its sources (https://mapterhorn.com/attribution)' : null) };
   }
 
   // Keeps the ends of the gradient on the ends of the axis; grade points in
@@ -1116,6 +1117,9 @@
     })();
   }
 
+  // For route-export.js
+  RD.tabs = TABS;
+  RD.status = status;
   // For route-scenes.js and route-terrain.js
   RD.exportState = exportState;
   RD.importState = importState;
