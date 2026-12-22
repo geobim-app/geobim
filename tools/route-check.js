@@ -234,7 +234,39 @@ title('8  Zusatz: enge Kurve, Böschung reicht über den Mittelpunkt hinaus');
 }
 
 // ---------------------------------------------------------------- 9
-title('9  Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
+title('9  Startwerte: Radien, Gradiente aus dem Gelände, Lücken');
+{
+  // 90° between legs of 30 and 100 m: at most 15 m tangent, so R = 15
+  const pts = [{ x: 0, y: 0 }, { x: 0, y: 30 }, { x: 100, y: 30 }, { x: 200, y: 30 }];
+  same('Radien, Vorgabe 20 m', '0,15,20,0', G.fitRadii(pts, 20).join());
+  same('Achse damit', 'keine', codes(G.buildAxis(pts.map((p, i) => ({ ...p, r: G.fitRadii(pts, 20)[i] }))).errors));
+
+  const terrain = f => Array.from({ length: 400 }, (_, i) => ({ s: i + 0.5, z: f(i + 0.5) }));
+  const grade = p => Math.max(...p.points.map(q => Math.abs(q.g2)));
+  let fit = G.fitProfile(terrain(s => 300 + 0.04 * s), 0, 400);
+  same('gleichmäßig 4 %: Zahl der Neigungspunkte', 2, fit.length);
+  rel('Neigung [%]', 4, G.buildProfile(fit).points[0].g2 * 100, 0.3);
+  // Hill of 25 m on 400 m, flanks up to 20 %
+  const hill = terrain(s => 300 + 12.5 * (1 - Math.cos(s * Math.PI / 200)));
+  fit = G.fitProfile(hill, 0, 400);
+  const p = G.buildProfile(fit);
+  same('Hügel: Gradiente gültig', 'keine', codes(p.errors));
+  row('größte Neigung, höchstens 10 [%]', 10, grade(p) * 100, Math.max(0, grade(p) * 100 - 10), 1e-9, '%');
+  abs('Anfang auf dem Gelände [m]', hill[0].z, fit[0].z, 0.005, 'm');
+  abs('Ende auf dem Gelände [m]', hill[399].z, fit.at(-1).z, 0.005, 'm');
+  // 15 % throughout cannot be followed with 10 %
+  const steep = G.buildProfile(G.fitProfile(terrain(s => 300 + 0.15 * s), 0, 400));
+  row('Hang 15 %: Neigung höchstens 10 [%]', 10, grade(steep) * 100, Math.max(0, grade(steep) * 100 - 10), 1e-9, '%');
+  same('Gelände ohne Höhen', null, G.fitProfile(terrain(() => NaN), 0, 400));
+
+  const axis = straight(3), grid = E.layout(axis, section({ left: 1, right: 1 }), { dq: 1, band: 1 });
+  const T = [NaN, 1, NaN, NaN, 4, 5, NaN, 7, NaN, NaN, NaN, NaN, NaN, NaN, NaN];
+  same('Lücken quer zur Achse: gefüllt', 6, E.fillGaps(grid, T));
+  same('Höhen danach', '1,1,2,3,4,5,6,7,7,7,NaN,NaN,NaN,NaN,NaN', T.join());
+}
+
+// ---------------------------------------------------------------- 10
+title('10 Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
 {
   // The grading also has slopes at both ends, a route does not. Terrain that
   // only varies across the axis has the same ends for any length, so the

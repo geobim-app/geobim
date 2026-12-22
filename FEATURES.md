@@ -142,6 +142,20 @@
 
 ---
 
+## 7b. Route (Alignment & Earthworks)
+
+| Feature | Description | Files |
+|---|---|---|
+| Draw a Route | Tangent points on the map (right-click or tap), dragged later; insert and remove points. A radius per point; if curves do not fit, the largest possible radius is given. Calculated in UTM, in RD New in the Netherlands. | `route-design.js`, `ui-route-section.js`, `route-geometry.js` |
+| Gradient | Starts along the smoothed terrain within the largest grade; grade points with station, height and vertical curve radius in a table. | `route-design.js`, `route-geometry.js` |
+| Cross-section | Widths, crossfall (crown or one way), pavement depth, cut and fill slopes. One section for the whole route. | `route-design.js`, `route-earthworks.js` |
+| Earthworks | Cut, fill, surplus or missing volume, greatest cut and fill on the axis; warnings with stations (tight curves, overlapping slopes, missing heights). Height sources as in the site analysis. Concept study, not for construction. | `route-design.js`, `route-earthworks.js` |
+| Checks | `node tools/route-check.js` compares the calculation with cases of known result. | `tools/route-check.js` |
+
+Not yet: elevation view, mass curve, route in the 3D terrain, saving with scenes, exports.
+
+---
+
 ## 8. Annotations & Comments
 
 | Feature | Description | Files |
@@ -539,6 +553,10 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `site-analysis-planned.js` | Export of a site with its gradings built in (LandXML, DXF) |
 | `site-analysis-rd.js` | RD New (EPSG:28992) for the site exports in the Netherlands |
 | `site-analysis-ahn.js` | AHN ground model (Netherlands) as height source of the site analysis |
+| `route-geometry.js` | Axis (straights, curves) and gradient of a route, pure calculation |
+| `route-earthworks.js` | Cross-section, cut and fill along a route, pure calculation |
+| `route-design.js` | Panel “Route”: drawing, terrain heights, result in panel and map |
+| `ui-route-section.js` | Markup of the “Route” section |
 | `clipping.js` | Polygon and rectangle clipping masks |
 | `pointcloud.js` | Point cloud detection, EDL, color modes, rendering presets |
 | `z-offset.js` | Per-asset vertical offset system |

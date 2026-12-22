@@ -11,7 +11,7 @@
 // ROUTE GEOMETRY (axis and gradient of a route)
 // Pure calculation: no user interface, no Cesium, no BimViewer. Runs in the
 // browser (global ROUTE_GEOMETRY) and in Node (tools/route-check.js).
-// Not loaded by index.html yet.
+// Loaded before route-earthworks.js and route-design.js.
 //
 // Coordinates: x = east, y = north in metres of the projected system the route
 // is exported in (UTM, RD New), so radii and stations are exact there. Lengths
@@ -175,6 +175,19 @@ var ROUTE_GEOMETRY = (function() {
     return best;
   }
 
+  // Radii for freshly drawn tangent points: r where it fits, otherwise what
+  // fits when neighbouring curves share each leg equally (rounded down to 0.1 m)
+  function fitRadii(points, r) {
+    return points.map(function(p, i) {
+      var a = points[i - 1], b = points[i + 1];
+      if (!a || !b) return 0;
+      var d = Math.abs(wrap(Math.atan2(b.x - p.x, b.y - p.y) - Math.atan2(p.x - a.x, p.y - a.y)));
+      if (d < EPS_ANGLE) return r;
+      var leg = Math.min(Math.hypot(p.x - a.x, p.y - a.y), Math.hypot(b.x - p.x, b.y - p.y));
+      return Math.min(r, Math.floor(leg / 2 / Math.tan(d / 2) * 10) / 10);
+    });
+  }
+
   // ===============================
   // GRADIENT
   // ===============================
@@ -231,7 +244,74 @@ var ROUTE_GEOMETRY = (function() {
     return { z: p.z + grade * (s - p.s), g: grade };
   }
 
-  return { buildAxis: buildAxis, elementAt: elementAt, pointAt: pointAt, locate: locate,
+  // First gradient along the terrain. terrain: [{ s, z }] in order, z may be
+  // NaN; start / end: stations of the axis; o: { maxGrade (decimal), h (radius
+  // of the vertical curves), window, step, tolerance (m) }. The terrain is
+  // averaged over the window, limited to the largest grade and reduced to few
+  // grade points. Both ends stay on the terrain when the grade allows it.
+  // Heights are rounded to 1 cm, stations in between to 0.1 m, so that a table
+  // shows what is calculated. Returns points for buildProfile, null without terrain.
+  function fitProfile(terrain, start, end, o) {
+    o = Object.assign({ maxGrade: 0.1, h: 500, window: 50, step: 25, tolerance: 0.5 }, o);
+    var known = terrain.filter(function(p) { return isFinite(p.z); });
+    if (!known.length || !(end > start)) return null;
+    var n = Math.max(1, Math.round((end - start) / o.step)), step = (end - start) / n, s = [], raw = [], from = 0, i;
+    // room for the rounding below
+    var grade = Math.max(0, o.maxGrade - (0.01 + 0.1 * o.maxGrade) / step);
+    for (i = 0; i <= n; i++) {
+      var at = start + (end - start) * i / n, sum = 0, count = 0;
+      while (from < known.length && known[from].s < at - o.window / 2) from++;
+      for (var k = from; k < known.length && known[k].s <= at + o.window / 2; k++) { sum += known[k].z; count++; }
+      var near = known[Math.min(from, known.length - 1)].z;
+      s.push(at);
+      raw.push(i === 0 ? known[0].z : i === n ? known[known.length - 1].z : count ? sum / count : near);
+    }
+    // Middle of the lowest curve above and the highest curve below that keep
+    // the grade; then pulled to the ends, which keeps the grade as well
+    var z = s.map(function(at) {
+      var up = Infinity, low = -Infinity;
+      s.forEach(function(other, j) {
+        var d = grade * Math.abs(at - other);
+        up = Math.min(up, raw[j] + d);
+        low = Math.max(low, raw[j] - d);
+      });
+      return (up + low) / 2;
+    });
+    if (Math.abs(raw[n] - raw[0]) <= grade * (end - start)) {
+      z = z.map(function(v, j) {
+        var a = grade * (s[j] - start), b = grade * (end - s[j]);
+        return Math.max(raw[0] - a, raw[n] - b, Math.min(raw[0] + a, raw[n] + b, v));
+      });
+    }
+    // Douglas-Peucker: a chord is never steeper than the line it replaces
+    var keep = [0, n];
+    (function split(a, b) {
+      var worst = o.tolerance, at = -1;
+      for (var j = a + 1; j < b; j++) {
+        var off = Math.abs(z[a] + (z[b] - z[a]) * (s[j] - s[a]) / (s[b] - s[a]) - z[j]);
+        if (off > worst) { worst = off; at = j; }
+      }
+      if (at < 0) return;
+      keep.push(at);
+      split(a, at);
+      split(at, b);
+    })(0, n);
+    keep.sort(function(a, b) { return a - b; });
+    keep.forEach(function(j) {
+      z[j] = Math.round(z[j] * 100) / 100;
+      if (j > 0 && j < n) s[j] = Math.round(s[j] * 10) / 10;
+    });
+    return keep.map(function(j, k) {
+      var a = keep[k - 1], b = keep[k + 1], h = 0;
+      if (a !== undefined && b !== undefined) {
+        var bend = Math.abs((z[b] - z[j]) / (s[b] - s[j]) - (z[j] - z[a]) / (s[j] - s[a]));
+        h = bend < EPS_ANGLE ? o.h : Math.min(o.h, Math.floor(Math.min(s[j] - s[a], s[b] - s[j]) / bend));
+      }
+      return { s: s[j], z: z[j], h: h };
+    });
+  }
+
+  return { fitRadii: fitRadii, fitProfile: fitProfile, buildAxis: buildAxis, elementAt: elementAt, pointAt: pointAt, locate: locate,
            buildProfile: buildProfile, gradientAt: gradientAt };
 })();
 

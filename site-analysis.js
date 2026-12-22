@@ -296,6 +296,7 @@
   // Orthometric heights for points (degrees). Resolves
   // { heights: Float64Array, source, datum, zoom, pixelM }
   async function sampleHeights(lons, lats, job, label, sourceKey) {
+    var progress = job.onProgress || showProgress;   // other modules show their own
     var count = lons.length;
     var midLon = lons[Math.floor(count / 2)], midLat = lats[Math.floor(count / 2)];
 
@@ -370,7 +371,7 @@
     SA.job = { cancelled: false };
     var p = byId('saProgress');
     if (p) p.classList.remove('hidden');
-    progress(0, 'Starting…');
+    showProgress(0, 'Starting…');
     renderSites();
     return SA.job;
   }
@@ -382,7 +383,7 @@
     renderSites();
   }
 
-  function progress(frac, text) {
+  function showProgress(frac, text) {
     var f = byId('saProgressFill'), t = byId('saProgressText');
     if (f) f.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
     if (t) t.textContent = text || '';
@@ -3146,6 +3147,7 @@
   SA.exportTerrainLandXml = exportTerrainLandXml;
   // For extension modules (site-analysis-dxf.js, site-analysis-plot.js): helpers
   SA.exportKit = { projector: exportProjector, creditText: creditText, reanalyze: reanalyze, renderSettingsSummary: renderSettingsSummary, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
+                   sampleHeights: sampleHeights, pickSurface: pickSurface, cartesianToDeg: cartesianToDeg, isSampleSourceActive: function(key) { return key !== 'mapterhorn' && !SA.heightSources[key]; },
                    fileBase: fileBase, download: download, status: status, num: num,
                    CUT_EPS: CUT_EPS, gradingUnit: gradingUnit, rasterCanvas: rasterCanvas, ds: ds, rgb: rgb, cssVar: cssVar,
                    cesiumColor: cesiumColor, iconBtn: iconBtn, exportBtn: exportBtn, flyToLocal: flyToLocal,

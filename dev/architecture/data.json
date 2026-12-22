@@ -1,24 +1,24 @@
 {
  "generated": "2026-12-22",
- "commit": "e05e156",
+ "commit": "625feef",
  "commitDate": "2026-12-22",
- "branch": "feat/site-ahn-heights",
+ "branch": "feat/route-design",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 16,
+ "unreleased": 19,
  "cesium": "1.147",
  "counts": {
-  "scripts": 119,
-  "local": 112,
+  "scripts": 123,
+  "local": 116,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 123,
-  "jsLines": 55530,
+  "jsFiles": 126,
+  "jsLines": 56319,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 42,
-  "stylesheets": 36
+  "stylesheets": 37
  },
  "groups": [
   {
@@ -95,9 +95,9 @@
    "id": 4,
    "name": "Section-Inhalte",
    "color": "#25A98F",
-   "count": 16,
+   "count": 17,
    "from": 31,
-   "to": 46,
+   "to": 47,
    "files": [
     "ui-pointcloud-section.js",
     "ui-splat-section.js",
@@ -114,6 +114,7 @@
     "ui-scenes-section.js",
     "ui-split-section.js",
     "ui-site-section.js",
+    "ui-route-section.js",
     "ui-layer-section.js"
    ]
   },
@@ -122,8 +123,8 @@
    "name": "Geo, Messen, Clipping",
    "color": "#1f8a76",
    "count": 7,
-   "from": 47,
-   "to": 53,
+   "from": 48,
+   "to": 54,
    "files": [
     "geoid.js",
     "projected-coords.js",
@@ -139,8 +140,8 @@
    "name": "Karten & Gelände",
    "color": "#5fe0c6",
    "count": 7,
-   "from": 54,
-   "to": 60,
+   "from": 55,
+   "to": 61,
    "files": [
     "layerManager.js",
     "mapterhorn-terrain.js",
@@ -156,8 +157,8 @@
    "name": "Licht",
    "color": "#8fd3c4",
    "count": 5,
-   "from": 61,
-   "to": 65,
+   "from": 62,
+   "to": 66,
    "files": [
     "lighting.js",
     "ibl.js",
@@ -170,9 +171,9 @@
    "id": 8,
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
-   "count": 15,
-   "from": 66,
-   "to": 80,
+   "count": 18,
+   "from": 67,
+   "to": 84,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -185,6 +186,9 @@
     "site-analysis-planned.js",
     "site-analysis-rd.js",
     "site-analysis-ahn.js",
+    "route-geometry.js",
+    "route-earthworks.js",
+    "route-design.js",
     "ui-z-offset-extension.js",
     "clipping-planes.js",
     "alignment-section.js",
@@ -196,8 +200,8 @@
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
    "count": 17,
-   "from": 81,
-   "to": 97,
+   "from": 85,
+   "to": 101,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -223,8 +227,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 98,
-   "to": 104,
+   "from": 102,
+   "to": 108,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -240,8 +244,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 105,
-   "to": 107,
+   "from": 109,
+   "to": 111,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -253,8 +257,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 108,
-   "to": 116,
+   "from": 112,
+   "to": 120,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -272,8 +276,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 3,
-   "from": 117,
-   "to": 119,
+   "from": 121,
+   "to": 123,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -553,6 +557,12 @@
    "group": 4
   },
   {
+   "file": "ui-route-section.js",
+   "local": true,
+   "v": true,
+   "group": 4
+  },
+  {
    "file": "ui-layer-section.js",
    "local": true,
    "v": true,
@@ -734,6 +744,24 @@
   },
   {
    "file": "site-analysis-ahn.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "route-geometry.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "route-earthworks.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
+   "file": "route-design.js",
    "local": true,
    "v": true,
    "group": 8
@@ -1000,7 +1028,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3157,
+   "lines": 3159,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1040,7 +1068,7 @@
   },
   {
    "file": "panels-ui.js",
-   "lines": 1179,
+   "lines": 1180,
    "purpose": "Panel UI: icon rail, floating panels, phone layout, search bar, panel tour"
   },
   {
@@ -1049,7 +1077,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.315,
+ "largestShare": 0.31,
  "rules": [
   {
    "n": 1,
@@ -1129,8 +1157,16 @@
  },
  "findings": [
   {
+   "id": "claude-missing",
+   "title": "CLAUDE.md nennt eine Datei, die es im Repo nicht gibt",
+   "detail": "Claude liest CLAUDE.md zu Beginn jeder Session. Ein Name, den es nicht gibt, führt in die Irre.",
+   "items": [
+    "route-design.js"
+   ]
+  },
+  {
    "id": "module-reference",
-   "title": "32 von 112 lokalen Skripten fehlen in der Module Reference",
+   "title": "32 von 116 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1169,9 +1205,11 @@
   },
   {
    "id": "unreleased",
-   "title": "16 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "19 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Trasse mit Massen entwerfen",
+    "Trassierung: Rechenkern",
     "Site Analysis: amtliches Geländemodell AHN für die Niederlande",
     "Site Analysis: Export in RD New für die Niederlande",
     "Site Analysis: Planum nur mit Abtrag oder nur mit Auftrag",
@@ -1182,6 +1220,7 @@
     "Site Analysis: übersichtlicher bei mehreren Sites",
     "Tiles komprimiert ausgeliefert",
     "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",
+    "Esc beim Zeichnen schließt das Panel nicht mehr",
     "Geschlossene Höhenlinien werden gezeichnet",
     "SSAO ohne Streifen aus der Luft",
     "Schatten ohne Streifen auf Fassaden",

@@ -11,7 +11,7 @@
 // ROUTE EARTHWORKS (cross-section, cut and fill along a route)
 // Pure calculation on top of route-geometry.js: no user interface, no Cesium,
 // no BimViewer. Browser global ROUTE_EARTHWORKS, also runs in Node
-// (tools/route-check.js). Not loaded by index.html yet.
+// (tools/route-check.js).
 //
 // Two steps, because sampling the terrain is the slow, asynchronous part:
 //   grid = layout(axis, section, opts)     where terrain heights are needed
@@ -196,6 +196,34 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     });
   }
 
+  // Closes gaps in T (NaN, e.g. below buildings and on water) across the axis:
+  // straight between the known heights on both sides, level beyond the last
+  // one. Cross-sections without any height stay empty. Returns the number of
+  // points filled; T is changed.
+  function fillGaps(grid, T) {
+    var filled = 0;
+    for (var first = 0; first < T.length; first += grid.nq) {
+      var last = -1;
+      for (var j = 0; j < grid.nq; j++) {
+        if (!isFinite(T[first + j])) continue;
+        for (var g = last + 1; g < j; g++) {
+          T[first + g] = last < 0 ? T[first + j]
+            : T[first + last] + (T[first + j] - T[first + last]) * (grid.q[g] - grid.q[last]) / (grid.q[j] - grid.q[last]);
+          filled++;
+        }
+        last = j;
+      }
+      if (last >= 0) for (var r = last + 1; r < grid.nq; r++) { T[first + r] = T[first + last]; filled++; }
+    }
+    return filled;
+  }
+
+  // Terrain along the axis: [{ s, z }], one entry per slice
+  function axisTerrain(grid, T) {
+    var mid = grid.q.indexOf(0);
+    return grid.slices.map(function(sl, i) { return { s: sl.s, z: T[i * grid.nq + mid] }; });
+  }
+
   // T: terrain heights for grid.x / grid.y in the same order, NaN = unknown.
   // opts.bulking: factor on the cut in the mass curve, i.e. how much fill one
   // m³ of cut makes once it is compacted again (default 1).
@@ -246,7 +274,7 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     return res;
   }
 
-  return { defaults: defaults, formationOffset: formationOffset, layout: layout, compute: compute };
+  return { defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
 })(typeof require === 'function' ? require('./route-geometry.js') : ROUTE_GEOMETRY);
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ROUTE_EARTHWORKS;
