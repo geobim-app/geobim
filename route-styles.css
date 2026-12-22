@@ -102,7 +102,14 @@
 }
 .rd-suggest .modern-btn { flex: 1 1 auto; }
 .rd-suggest .modern-btn svg { flex-shrink: 0; }
-.rd-suggest [data-route-export] { width: auto; padding-inline: var(--space-sm); gap: var(--space-xs); }
+
+.rd-export {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+}
+.rd-export .modern-btn svg { flex-shrink: 0; }
 .rd-table .rd-actions { width: 1%; }
 
 .rd-actions .sa-icon-btn {

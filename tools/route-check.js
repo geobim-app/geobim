@@ -8,7 +8,7 @@
  */
 
 // ===============================
-// Checks for route-geometry.js, route-earthworks.js and route-export.js against cases whose
+// Checks for route-geometry.js, route-earthworks.js, route-export.js and route-ifc.js against cases whose
 // result is known without them: closed formulas, plane geometry, a count over
 // a square grid, and the grading of the site analysis.
 //
@@ -27,6 +27,7 @@ const vm = require('vm');
 const G = require('../route-geometry.js');
 const E = require('../route-earthworks.js');
 const X = require('../route-export.js');
+const I = require('../route-ifc.js');
 
 // UTM-sized coordinates, so rounding is as in real use
 const X0 = 512345.678, Y0 = 5403210.987;
@@ -515,6 +516,36 @@ title('9h Export: LandXML und CSV');
   abs('CSV: Gelände bei 160 m [m]', hill(where.x, where.y), n(at[4]), 0.005, 'm');
   same('CSV: Breite rechts bei 160 m', '4,50', at[9]);
   same('Stationsangaben', '0+000 0+120 1+005.50 12+000', [0, 120, 1005.5, 11999.999].map(X.stationText).join(' '));
+}
+
+// ---------------------------------------------------------------- 9i
+title('9i Export: IFC 4.3 (IfcAlignment)');
+{
+  const axis = G.buildAxis([[0, 0, 0], [90, 40, 45], [170, -30, 60], [300, 10, 0]].map(p => ({ x: X0 + p[0], y: Y0 + p[1], r: p[2] })), 1005.5);
+  const profile = G.buildProfile([{ s: axis.start, z: 301, h: 0 }, { s: axis.start + 150, z: 307, h: 900 }, { s: axis.end, z: 304, h: 0 }]);
+  const ifc = I.write({ name: "Süd's \\ Weg", crs: { epsg: 25832, name: 'ETRS89 / UTM zone 32N' }, axis, profile, terrain: { datum: 'NHN', source: 'Test' }, result: { cut: 1, fill: 2 } }, { stationText: X.stationText });
+  const ent = {}, all = [...ifc.matchAll(/^#(\d+)=([A-Z0-9]+)\((.*)\);$/gm)];
+  all.forEach(m => { ent[m[1]] = { type: m[2], args: m[3] }; });
+  const used = all.flatMap(m => [...m[3].matchAll(/#(\d+)/g)].map(r => [Number(m[1]), Number(r[1])]));
+  same('Verweise ins Leere', 0, used.filter(u => !ent[u[1]] || u[1] >= u[0]).length);
+  const ids = [...ifc.matchAll(/\('([0-3][0-9A-Za-z_$]{21})',/g)].map(m => m[1]);
+  same('Kennungen eindeutig', ids.length, new Set(ids).size);
+  same('Umlaut, Apostroph, Schrägstrich', true, ifc.includes("'S\\X2\\00FC\\X0\\d''s \\\\ Weg'"));
+
+  // from the design parameters alone: every segment ends where the next begins
+  const origin = all.find(m => m[2] === 'IFCMAPCONVERSION')[3].split(',').slice(2, 4).map(Number);
+  const hor = all.filter(m => m[2] === 'IFCALIGNMENTHORIZONTALSEGMENT').map(m => { const a = m[3].split(','), p = ent[a[2].slice(1)].args.replace(/[()]/g, '').split(',').map(Number); return { x: p[0], y: p[1], a: Number(a[3]), r: Number(a[4]), L: Number(a[6]) }; });
+  const end = h => h.r ? { x: h.x + h.r * (Math.sin(h.a + h.L / h.r) - Math.sin(h.a)), y: h.y - h.r * (Math.cos(h.a + h.L / h.r) - Math.cos(h.a)), a: h.a + h.L / h.r } : { x: h.x + h.L * Math.cos(h.a), y: h.y + h.L * Math.sin(h.a), a: h.a };
+  same('Radien (rechts negativ)', '0,-45,0,60,0,0', hor.map(h => Math.round(h.r)).join());
+  abs('Lage: Lücken zwischen Segmenten [m]', 0, Math.max(...hor.slice(1).map((h, i) => Math.hypot(end(hor[i]).x - h.x, end(hor[i]).y - h.y))), 1e-7, 'm');
+  abs('Endpunkt Rechtswert [m]', X0 + 300, origin[0] + hor[5].x, 1e-6, 'm');
+  abs('Endpunkt Hochwert [m]', Y0 + 10, origin[1] + hor[5].y, 1e-6, 'm');
+  const ver = all.filter(m => m[2] === 'IFCALIGNMENTVERTICALSEGMENT').map(m => m[3].split(',').slice(2, 7).map(Number));
+  abs('Höhe: Lücken zwischen Segmenten [m]', 0, Math.max(...ver.slice(1).map((v, i) => Math.abs(ver[i][2] + ver[i][1] * (ver[i][3] + ver[i][4]) / 2 - v[2]))), 1e-9, 'm');
+  abs('Gradiente so lang wie die Achse [m]', axis.length, ver[ver.length - 1][0], 1e-9, 'm');
+  abs('Station am Anfang [m]', 1005.5, Number(ifc.match(/'Station',\$,IFCLENGTHMEASURE\(([^)]+)\)/)[1]), 0, 'm');
+  // parabola z = x²/200, grade from 0 to 40 %: closed formula of its length over 40 m
+  abs('Länge entlang der Parabel [m]', 100 * (0.4 * Math.hypot(1, 0.4) + Math.asinh(0.4)) / 2, I.slopeLength(0, 0.4, 40), 1e-6, 'm');
 }
 
 // ---------------------------------------------------------------- 10
