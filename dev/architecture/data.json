@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "2c0583f",
+ "commit": "50baa9b",
  "commitDate": "2026-12-22",
  "branch": "staging-next-dxf",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 36,
+ "unreleased": 37,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 122,
   "local": 115,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 127,
-  "jsLines": 56898,
+  "jsFiles": 129,
+  "jsLines": 57084,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 47,
@@ -1021,7 +1021,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3387,
+   "lines": 3553,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1070,7 +1070,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.312,
+ "largestShare": 0.314,
  "rules": [
   {
    "n": 1,
@@ -1193,7 +1193,7 @@
   },
   {
    "id": "unreleased",
-   "title": "36 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "37 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Site Analysis: Region mit Planum exportieren",
@@ -1210,6 +1210,7 @@
     "Punktwolken-Preset „Scan vs. Model“",
     "Grading: Terrassen",
     "Grading: Planum mit Gefälle",
+    "Site Analysis: übersichtlicher bei mehreren Sites",
     "Tiles komprimiert ausgeliefert",
     "Licht neu abgestimmt: Sonne 3,0, IBL 0,6 / 0,7",
     "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",

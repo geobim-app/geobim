@@ -19,7 +19,7 @@
 // Heights come from the same function as the terrain in the viewer.
 //
 // Load AFTER site-analysis.js and site-analysis-dxf.js: uses SA.exportKit,
-// SA.dxfKit and SA.cardExtras.
+// SA.dxfKit and SA.exportItems.
 // ===============================
 'use strict';
 
@@ -352,17 +352,25 @@
       (r.leaves ? ' — slopes or planum reach beyond this area and are cut off there; a larger site around them holds the whole grading' : ''), r.leaves ? 'warn' : 'ok');
   }
 
-  // ---- UI: rows in the site card ----
+  // ---- UI: Export tab and head of the site card ----
 
-  SA.cardExtras.push(function(region) {
-    if (!gradedSites(region).length) return '';
+  SA.exportItems.push(function(region) {
+    var sites = gradedSites(region);
+    if (!sites.length) return null;
     var off = kit.isSurfaceModel(region.grid) || !!SA.job;
-    function button(format, icon, label, title) {
-      return '<button type="button" class="modern-btn modern-btn-small sa-full" data-sa="planned-' + format + '" data-site="' + region.id + '"' +
-        (off ? ' disabled' : '') + ' title="' + title + '"><i data-lucide="' + icon + '"></i><span>' + label + '</span></button>';
-    }
-    return button('landxml', 'file-code', 'Export with planum (LandXML)', 'Terrain of this area with all applied gradings as one LandXML TIN, e.g. for Civil 3D') +
-      button('dxf', 'drafting-compass', 'Export with planum (DXF)', 'Planned and existing contours, planum edge, slope edge and planned surface on separate layers, e.g. for AutoCAD');
+    return {
+      group: 'planned',
+      buttons: kit.exportBtn('planned-landxml', region, 'file-code', 'LandXML', 'Terrain of this area with all applied gradings as one LandXML TIN, e.g. for Civil 3D', off) +
+        kit.exportBtn('planned-dxf', region, 'drafting-compass', 'DXF', 'Planned and existing contours, planum edge, slope edge and planned surface on separate layers, e.g. for AutoCAD', off),
+      note: '<div class="sa-note">' + (sites.indexOf(region) >= 0
+        ? 'Ends at this outline, without the slopes around it. To include them, export from a larger site around the planum.'
+        : 'Includes ' + sites.map(function(s) { return kit.esc(s.name); }).join(', ') + '.') + '</div>'
+    };
+  });
+
+  SA.siteBadges.push(function(region) {
+    var n = region.grid ? gradedSites(region).filter(function(s) { return s !== region; }).length : 0;
+    return n ? { text: 'with ' + n + (n === 1 ? ' planum' : ' planums') } : null;
   });
 
   document.addEventListener('click', function(e) {

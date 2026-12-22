@@ -18,7 +18,8 @@
 // counts when the grading changes it (same rule as the slope edge line) and
 // its centre lies more than TOLERANCE outside.
 //
-// Load AFTER site-analysis.js: uses SA.exportKit, SA.siteOptions, SA.beforeRender.
+// Load AFTER site-analysis.js: uses SA.exportKit and the hooks
+// siteOptions, gradingInfo, siteBadges and beforeRender.
 // ===============================
 'use strict';
 
@@ -197,10 +198,19 @@
   SA.beforeRender.push(refresh);
 
   SA.siteOptions.push(function(site) {
-    var r = resultFor(site);
     return '<label class="sa-check" title="Mark the site as plot: the grading of every site is checked against this outline">' +
-      '<input type="checkbox" data-sa-plot data-site="' + site.id + '"' + (site.plot ? ' checked' : '') + '> Plot boundary</label>' +
-      (r ? resultHtml(site, r) : '');
+      '<input type="checkbox" data-sa-plot data-site="' + site.id + '"' + (site.plot ? ' checked' : '') + '> Plot boundary</label>';
+  });
+
+  SA.gradingInfo.push(function(site) {
+    var r = resultFor(site);
+    return r ? resultHtml(site, r) : '';
+  });
+
+  SA.siteBadges.push(function(site) {
+    var r = resultFor(site);
+    if (r && r.area) return { text: 'Grading crosses the plot boundary by up to ' + kit.num(r.max, 1) + ' m', alert: true };
+    return site.plot ? { text: 'plot boundary' } : null;
   });
 
   function siteOf(el) { return SA.sites.find(function(s) { return String(s.id) === el.dataset.site; }); }
