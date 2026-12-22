@@ -400,6 +400,32 @@ title('9e Radien vorschlagen');
   same('  enge Kurven kommen vor', true, tights > 100);
 }
 
+// ---------------------------------------------------------------- 9f
+title('9f Gelände in der Karte: Sollhöhe als Funktion');
+{
+  // Bend on uneven terrain: volumes of the changed terrain, summed in a plain
+  // grid of 0.25 m, against the volumes along the axis
+  const axis = bend(40, 1.1, 70), prof = level(axis, 300.6, 0.02), sec = section({ pavement: 0.4, crossfall: 0.03, crossfallType: 'crown' });
+  const terrain = (x, y) => 301 + 1.6 * Math.sin((x - X0) / 17) + 1.1 * Math.cos((y - Y0) / 23);
+  const r = run(axis, prof, sec, terrain, { ds: 0.5, dq: 0.25 }), at = E.designAt(axis, prof, sec, r);
+  let cut = 0, fill = 0, far = 0;
+  const xs = [], ys = [], c = 0.25;
+  for (const sl of r.slices) { xs.push(sl.x); ys.push(sl.y); }
+  const x0 = Math.min(...xs) - 20, x1 = Math.max(...xs) + 20, y0 = Math.min(...ys) - 20, y1 = Math.max(...ys) + 20;
+  for (let x = x0 + c / 2; x < x1; x += c) for (let y = y0 + c / 2; y < y1; y += c) {
+    const T = terrain(x, y), d = T - at(x, y, T);
+    if (d > 0) cut += d * c * c; else fill -= d * c * c;
+  }
+  rel('Abtrag im Gelände gegen Achse [m³]', r.cut, cut, 0.5);
+  rel('Auftrag im Gelände gegen Achse [m³]', r.fill, fill, 0.5);
+  const p = G.pointAt(axis, 60), up = G.pointAt(axis, 60, 1.5), z = G.gradientAt(prof, 60).z;
+  abs('Planum auf der Achse [m]', z - 0.4, at(p.x, p.y, 299), 1e-9, 'm');
+  abs('Planum 1,5 m rechts, 3 % [m]', z - 0.4 - 0.045, at(up.x, up.y, 299), 1e-9, 'm');
+  const off = G.pointAt(axis, 60, 60), before = G.pointAt(axis, 0);
+  abs('60 m daneben unverändert [m]', 299, at(off.x, off.y, 299), 0, 'm');
+  abs('vor dem Anfang unverändert [m]', 299, at(before.x - 2 * Math.sin(AZ), before.y - 2 * Math.cos(AZ), 299), 0, 'm');
+}
+
 // ---------------------------------------------------------------- 10
 title('10 Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
 {

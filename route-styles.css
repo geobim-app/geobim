@@ -69,6 +69,9 @@
 
 .rd-table td { white-space: nowrap; }
 
+/* Shown in the terrain */
+.rd-show3d.rd-on svg { color: var(--brand-teal); }
+
 /* Why a radius was suggested, below its row */
 .rd-table .rd-reason td {
   padding-top: 0;

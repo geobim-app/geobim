@@ -1367,6 +1367,15 @@
     });
   }
 
+  // Everything that changes the terrain: the gradings, then what other modules
+  // add (SA.terrainItems, e.g. route-terrain.js) on top of them. Their items
+  // have the same shape { N, rect, heightAt(lon, lat, T) }, T and the result
+  // being heights above N
+  SA.terrainItems = [];
+  function terrainItems() {
+    return SA.terrainItems.reduce(function(list, fn) { return list.concat(fn()); }, gradingItems());
+  }
+
   // Heights of a heightmap tile with the gradings applied (ellipsoidal in and out)
   function gradeTile(data, rect, mercator, items) {
     var st = data._structure || {};
@@ -1381,11 +1390,7 @@
         var lon = Cesium.Math.toDegrees(rect.west + (rect.east - rect.west) * col / (w - 1));
         var i = row * w + col;
         for (var q = 0; q < items.length; q++) {
-          var it = items[q], loc = it.fr.toLocal(lon, lat);
-          var d = polyDist(loc[0], loc[1], it.ring);
-          if (d > it.W) continue;
-          var T = out[i] - it.N;
-          var R = gradeHeight(T, d, it.t, it.nC, it.nF);
+          var it = items[q], T = out[i] - it.N, R = it.heightAt(lon, lat, T);
           if (R !== T) { out[i] = R + it.N; changed = true; }
         }
       }
@@ -1397,9 +1402,8 @@
     });
   }
 
-  function wrapProvider(base, sites) {
+  function wrapProvider(base, items) {
     var ts = base.tilingScheme, mercator = ts instanceof Cesium.WebMercatorTilingScheme;
-    var items = sites.map(gradingItem);
     var wrapped = Object.create(base);
     wrapped._saBase = base;
     wrapped._saGraded = true;
@@ -1427,21 +1431,21 @@
       // wrap the new provider again, or drop a stale wrapper
       v.scene.globe.terrainProviderChanged.addEventListener(function(p) {
         if (installing) return;
-        if ((p && p._saGraded && p !== currentWrapper) || (activeGradings().length && !(p && p._saGraded))) {
+        if ((p && p._saGraded && p !== currentWrapper) || (terrainItems().length && !(p && p._saGraded))) {
           setTimeout(updateTerrain, 0);
         }
         setTimeout(renderSites, 0);
       });
     }
     var cur = v.terrainProvider, base = cur && cur._saBase ? cur._saBase : cur;
-    var sites = terrainSupport() === 'ok' ? activeGradings() : [];
+    var items = terrainSupport() === 'ok' ? terrainItems() : [];
     installing = true;
     try {
-      if (!sites.length) {
+      if (!items.length) {
         currentWrapper = null;
         if (cur !== base) v.terrainProvider = base;
       } else {
-        currentWrapper = wrapProvider(base, sites);
+        currentWrapper = wrapProvider(base, items);
         v.terrainProvider = currentWrapper;
       }
     } finally {
@@ -3134,6 +3138,9 @@
   };
   SA.profileAlong = runProfile;
   SA.render = renderSites;
+  SA.updateTerrain = updateTerrain;
+  SA.terrainSupport = terrainSupport;
+  SA.undulation = undulation;
   // Pure grid functions, exposed for checks with synthetic grids
   SA._internals = { derivatives: derivatives, gridStats: gridStats, traceLevel: traceLevel, volumesAt: volumesAt,
                     balancedTarget: balancedTarget, fillGaps: fillGaps, simplify: simplify,

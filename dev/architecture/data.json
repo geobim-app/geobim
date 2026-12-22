@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "b250e80",
+ "commit": "a44a248",
  "commitDate": "2026-12-22",
  "branch": "feat/route-design",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 23,
+ "unreleased": 24,
  "cesium": "1.147",
  "counts": {
-  "scripts": 125,
-  "local": 118,
+  "scripts": 127,
+  "local": 120,
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 130,
-  "jsLines": 58179,
+  "jsLines": 58308,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 43,
@@ -171,9 +171,9 @@
    "id": 8,
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
-   "count": 20,
+   "count": 21,
    "from": 67,
-   "to": 86,
+   "to": 87,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -191,6 +191,7 @@
     "route-design.js",
     "route-profile.js",
     "route-section-view.js",
+    "route-terrain.js",
     "ui-z-offset-extension.js",
     "clipping-planes.js",
     "alignment-section.js",
@@ -201,9 +202,9 @@
    "id": 9,
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
-   "count": 17,
-   "from": 87,
-   "to": 103,
+   "count": 18,
+   "from": 88,
+   "to": 105,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -215,6 +216,7 @@
     "glb-gizmo.js",
     "scenes.js",
     "site-analysis-scenes.js",
+    "route-scenes.js",
     "scenes-store.js",
     "scenes-share.js",
     "share-comments-host.js",
@@ -229,8 +231,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 104,
-   "to": 110,
+   "from": 106,
+   "to": 112,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -246,8 +248,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 111,
-   "to": 113,
+   "from": 113,
+   "to": 115,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -259,8 +261,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 114,
-   "to": 122,
+   "from": 116,
+   "to": 124,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -278,8 +280,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 3,
-   "from": 123,
-   "to": 125,
+   "from": 125,
+   "to": 127,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -781,6 +783,12 @@
    "group": 8
   },
   {
+   "file": "route-terrain.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
    "file": "ui-z-offset-extension.js",
    "local": true,
    "v": true,
@@ -860,6 +868,12 @@
   },
   {
    "file": "site-analysis-scenes.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "route-scenes.js",
    "local": true,
    "v": true,
    "group": 9
@@ -1042,7 +1056,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3159,
+   "lines": 3166,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1171,8 +1185,17 @@
  },
  "findings": [
   {
+   "id": "claude-missing",
+   "title": "CLAUDE.md nennt 2 Dateien, die es im Repo nicht gibt",
+   "detail": "Claude liest CLAUDE.md zu Beginn jeder Session. Ein Name, den es nicht gibt, führt in die Irre.",
+   "items": [
+    "route-terrain.js",
+    "route-scenes.js"
+   ]
+  },
+  {
    "id": "module-reference",
-   "title": "32 von 118 lokalen Skripten fehlen in der Module Reference",
+   "title": "32 von 120 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1211,9 +1234,10 @@
   },
   {
    "id": "unreleased",
-   "title": "23 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "24 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Trasse im 3D-Gelände und in Szenen",
     "Route: Radien vorschlagen",
     "Route: Querschnitt an jeder Station",
     "Route: Transportweiten aus der Massenlinie",
