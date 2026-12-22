@@ -128,7 +128,7 @@
   }
 
   function draw(route, cs) {
-    var holder = byId('rdSectionChart'), W = Math.max(280, holder.clientWidth - 16), wide = W - PAD.left - PAD.right, sec = route.section, H_PLOT = phone.matches ? 90 : 170;
+    var holder = byId('rdSectionChart'), W = Math.max(280, holder.clientWidth - 16), wide = W - PAD.left - PAD.right, sec = EARTH.sectionFor(route.section, cs.s), H_PLOT = phone.matches ? 90 : 170;
     var pts = cs.pts.filter(function(p) { return isFinite(p.t); });
     var q0 = cs.qLeft - MARGIN, q1 = cs.qRight + MARGIN;
     var near = pts.filter(function(p) { return p.q >= q0 - 1 && p.q <= q1 + 1; });

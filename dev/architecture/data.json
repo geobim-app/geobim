@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-22",
- "commit": "c648eda",
+ "commit": "aee34d2",
  "commitDate": "2026-12-22",
  "branch": "staging-next-route",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 48,
+ "unreleased": 49,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 132,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 137,
-  "jsLines": 60492,
+  "jsLines": 60609,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 48,
@@ -1135,12 +1135,12 @@
    "purpose": "Panel UI: icon rail, floating panels, phone layout, search bar, panel tour"
   },
   {
-   "file": "geoid_terrain.js",
-   "lines": 1115,
-   "purpose": "EGM2008 geoid as 3D terrain visualisation"
+   "file": "route-design.js",
+   "lines": 1140,
+   "purpose": "Panel “Route”: drawing, terrain heights, result in panel and map"
   }
  ],
- "largestShare": 0.299,
+ "largestShare": 0.298,
  "rules": [
   {
    "n": 1,
@@ -1263,9 +1263,10 @@
   },
   {
    "id": "unreleased",
-   "title": "48 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "49 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Abschnitte mit eigenem Querschnitt",
     "Route: Trasse im 3D-Gelände und in Szenen",
     "Route: Radien vorschlagen",
     "Route: Querschnitt an jeder Station",

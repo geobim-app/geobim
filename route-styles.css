@@ -69,6 +69,19 @@
 
 .rd-table td { white-space: nowrap; }
 
+/* Stretches with their own cross-section */
+.rd-parts-title {
+  margin: var(--space-md) 0 var(--space-xs);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rd-part .rd-bad { color: var(--warning); }
+.rd-part .modern-btn {
+  width: 100%;
+  margin: var(--space-xs) 0 var(--space-sm);
+}
+
 /* Shown in the terrain */
 .rd-show3d.rd-on svg { color: var(--brand-teal); }
 
