@@ -176,6 +176,7 @@
         auto: r.auto, maxGrade: r.maxGrade, section: JSON.parse(JSON.stringify(r.section)), bulking: r.bulking,
         design: Object.assign({}, r.design), source: r.source, show3d: r.show3d
       };
+      if (r.optimize) out.optimize = Object.assign({}, r.optimize);
       if (r.trace) out.trace = { tolerance: r.trace.tolerance, points: r.trace.points.map(function(p) { return { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 }; }) };
       if (r.result) out.summary = { lengthM: Math.round(r.axis.length * 100) / 100, cutM3: Math.round(r.result.cut), fillM3: Math.round(r.result.fill), source: r.terrain.source, datum: r.terrain.datum };
       return out;
@@ -220,7 +221,7 @@
     var trace = st.trace && list(st.trace.points, ['x', 'y']) ? { points: st.trace.points.map(function(p) { return { x: p.x, y: p.y, h: 0 }; }), tolerance: START_TOLERANCE } : null;
     if (trace) takeNumbers(trace, st.trace, ['tolerance']);
     return {
-      id: ++seq, trace: trace, name: String(st.name || 'Route ' + seq).slice(0, 80), crs: crs,
+      id: ++seq, trace: trace, optimize: st.optimize && typeof st.optimize === 'object' ? st.optimize : null, name: String(st.name || 'Route ' + seq).slice(0, 80), crs: crs,
       points: st.points.map(function(p) { return { x: p.x, y: p.y, r: p.r, h: isNum(p.h) ? p.h : 0 }; }), axis: null,
       grade: graded ? st.grade.map(function(g) { return { s: g.s, z: g.z, h: g.h }; }) : [], auto: !graded,
       maxGrade: nums.maxGrade || START_GRADE, profile: null, section: section, bulking: nums.bulking || 1,
@@ -283,25 +284,30 @@
     return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), s.left, s.right, s.parts.map(function(p) { return [p.from, p.to, p.taper, p.left, p.right]; }), route.source, route.band]);
   }
 
-  async function sampleTerrain(route, job) {
-    var key = terrainKey(route), wide = EARTH.widest(route.section), width = wide.left + wide.right + 2 * route.band, dsq = { ds: 1, dq: 0.5 };
-    while (route.axis.length / dsq.ds * width / dsq.dq > MAX_SAMPLES) { dsq.ds *= 2; dsq.dq *= 2; }
-    var grid = EARTH.layout(route.axis, route.section, { ds: dsq.ds, dq: dsq.dq, band: route.band });
-    var lons = new Array(grid.x.length), lats = new Array(grid.x.length);
+  // Terrain heights at projected coordinates, from the source of the route
+  async function heightsAt(route, x, y, job) {
+    var lons = new Array(x.length), lats = new Array(x.length);
     for (var i = 0; i < lons.length; i++) {
-      var d = route.crs.inverse(grid.x[i], grid.y[i]);
+      var d = route.crs.inverse(x[i], y[i]);
       lons[i] = d[0]; lats[i] = d[1];
     }
     // The surface sources measure the drawn scene: keep our own lines out of it
-    var hide = kit.isSampleSourceActive(route.source);
+    var hide = kit.isSampleSourceActive(route.source), res;
     if (hide) ds().show = false;
-    var res;
     try {
       res = await kit.sampleHeights(lons, lats, job, route.name, route.source);
     } finally {
       if (hide) ds().show = true;
     }
     if (job.cancelled) throw new Error('cancelled');
+    return res;
+  }
+
+  async function sampleTerrain(route, job) {
+    var key = terrainKey(route), wide = EARTH.widest(route.section), width = wide.left + wide.right + 2 * route.band, dsq = { ds: 1, dq: 0.5 };
+    while (route.axis.length / dsq.ds * width / dsq.dq > MAX_SAMPLES) { dsq.ds *= 2; dsq.dq *= 2; }
+    var grid = EARTH.layout(route.axis, route.section, { ds: dsq.ds, dq: dsq.dq, band: route.band });
+    var res = await heightsAt(route, grid.x, grid.y, job);
     var T = Float64Array.from(res.heights), filled = EARTH.fillGaps(grid, T);
     route.terrain = { key: key, grid: grid, T: T, filled: filled / T.length, source: res.source, datum: res.datum, pixelM: res.pixelM,
                       credit: res.credit || (route.source === 'mapterhorn' ? 'Terrain (c) Mapterhorn and its sources (https://mapterhorn.com/attribution)' : null) };
@@ -976,7 +982,7 @@
     }).join('');
     if (t.filled > 0.001) html += warn(num(t.filled * 100, 1) + ' % of the terrain points had no height and were interpolated');
     if (t.pixelM > 5) html += warn('Coarse terrain data: volumes are only a rough guide');
-    return html + field('Fill from 1 m³ of cut', 'bulking', r.bulking, 2, 0.05) + VIEW_BUTTON + haulTable(route) + stationTable(route) +
+    return html + field('Fill from 1 m³ of cut', 'bulking', r.bulking, 2, 0.05) + VIEW_BUTTON + haulTable(route) + stationTable(route) + (RD.earthworksExtra ? RD.earthworksExtra(route) : '') +
       '<div class="modern-hint">In-place volumes down to the formation level. Topsoil and pavement are not listed separately. Concept study, not for construction.</div>';
   }
 
@@ -1094,7 +1100,7 @@
     }
   }
 
-  function changedAxis(route) { route.band = BAND; update(route); }
+  function changedAxis(route) { route.band = BAND; return update(route); }
 
   // Fields of the open route: how a value is stored and what is allowed.
   // Anything else puts the old value back.
@@ -1197,6 +1203,12 @@
     })();
   }
 
+  // For route-optimize-ui.js
+  RD.fields = FIELDS;
+  RD.field = field;
+  RD.newJob = newJob;
+  RD.heightsAt = heightsAt;
+  RD.changedAxis = changedAxis;
   // For route-export.js
   RD.tabs = TABS;
   RD.status = status;

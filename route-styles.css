@@ -154,6 +154,9 @@
 
 .rd-error { color: var(--error); }
 
+.rd-compare td:first-child { text-align: left; }
+.rd-compare td:last-child { font-weight: 600; }
+
 .rd-details summary {
   min-height: 28px;
   color: var(--text-secondary);
