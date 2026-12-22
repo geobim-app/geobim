@@ -65,13 +65,31 @@
     out.push('0', 'SEQEND', '8', layer);
   }
 
+  // Every point at its own height
+  function polyline3d(out, layer, pts, closed) {
+    out.push('0', 'POLYLINE', '8', layer, '66', '1', '10', '0.0', '20', '0.0', '30', '0.0', '70', closed ? '9' : '8');
+    pts.forEach(function(p) { out.push('0', 'VERTEX', '8', layer, '10', f3(p[0]), '20', f3(p[1]), '30', f3(p[2]), '70', '32'); });
+    out.push('0', 'SEQEND', '8', layer);
+  }
+
+  // A triangle repeats its third corner as the fourth
+  function face(out, layer, p) {
+    out.push('0', '3DFACE', '8', layer);
+    [p[0], p[1], p[2], p[2]].forEach(function(q, i) { out.push('1' + i, f3(q[0]), '2' + i, f3(q[1]), '3' + i, f3(q[2])); });
+  }
+
+  // CRLF as AutoCAD writes it
+  function assemble(ext, layers, body) {
+    return head(ext, layers).concat(['0', 'SECTION', '2', 'ENTITIES'], body, ['0', 'ENDSEC', '0', 'EOF', '']).join('\r\n');
+  }
+
   // centred: middle of the text on p, else p is the left end of the baseline
   function label(out, layer, p, z, height, str, angle, centred) {
     out.push('0', 'TEXT', '8', layer, '10', f3(p[0]), '20', f3(p[1]), '30', f3(z), '40', f3(height), '1', text(str), '50', (angle || 0).toFixed(2));
     if (centred) out.push('72', '1', '11', f3(p[0]), '21', f3(p[1]), '31', f3(z), '73', '2');
   }
 
-  function head(ext) {
+  function head(ext, layers) {
     var cx = (ext.minX + ext.maxX) / 2, cy = (ext.minY + ext.maxY) / 2;
     var w = ext.maxX - ext.minX, h = ext.maxY - ext.minY;
     var out = [
@@ -96,10 +114,10 @@
       '0', 'TABLE', '2', 'LTYPE', '70', '1',
       '0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0.0',
       '0', 'ENDTAB',
-      '0', 'TABLE', '2', 'LAYER', '70', String(LAYERS.length + 1),
+      '0', 'TABLE', '2', 'LAYER', '70', String(layers.length + 1),
       '0', 'LAYER', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS'
     ];
-    LAYERS.forEach(function(l) { out.push('0', 'LAYER', '2', l[0], '70', '0', '62', String(l[1]), '6', 'CONTINUOUS'); });
+    layers.forEach(function(l) { out.push('0', 'LAYER', '2', l[0], '70', '0', '62', String(l[1]), '6', 'CONTINUOUS'); });
     out.push('0', 'ENDTAB',
       '0', 'TABLE', '2', 'STYLE', '70', '1',
       '0', 'STYLE', '2', 'STANDARD', '70', '0', '40', '0.0', '41', '1.0', '50', '0.0', '71', '0', '42', '2.5', '3', 'txt', '4', '',
@@ -163,33 +181,31 @@
     return null;
   }
 
-  // ---- Export ----
-
-  // { text, contours, faces, tinCell, epsg }
-  async function build(site, withTin) {
-    var g = site.grid, proj = await kit.utmProjector(site);
-    var contours = kit.computeContours(site);
-    var ext = { minX: Infinity, minY: Infinity, minZ: g.stats.min, maxX: -Infinity, maxY: -Infinity, maxZ: g.stats.max };
-    var body = [];
-
+  // Site outline in UTM, extent of the drawing around it
+  function outline(site, proj) {
+    var st = site.grid.stats;
+    var ext = { minX: Infinity, minY: Infinity, minZ: st.min, maxX: -Infinity, maxY: -Infinity, maxZ: st.max };
     var ring = site.local.map(function(p) { return proj.en(p[0], p[1]); });
     ring.forEach(function(p) {
       ext.minX = Math.min(ext.minX, p[0]); ext.maxX = Math.max(ext.maxX, p[0]);
       ext.minY = Math.min(ext.minY, p[1]); ext.maxY = Math.max(ext.maxY, p[1]);
     });
-    polyline(body, 'SITE_BOUNDARY', ring, true, 0);
+    return { ring: ring, ext: ext };
+  }
 
-    var majors = [];
-    contours.lines.forEach(function(l) {
+  // 2.5 mm on paper at the scale where the site is about 30 cm wide
+  function textHeight(site) { return Math.max(0.5, Math.min(25, Math.sqrt(site.area) / 120)); }
+
+  // Contours on <prefix>_MINOR / _MAJOR, heights on <prefix>_TEXT
+  function contourLines(body, site, proj, lines, prefix) {
+    var majors = [], size = Math.sqrt(site.area), textH = textHeight(site), placed = [];
+    lines.forEach(function(l) {
       var pts = l.pts.map(function(p) { var q = site.frame.toLocal(p[0], p[1]); return proj.en(q[0], q[1]); });
       var first = l.pts[0], last = l.pts[l.pts.length - 1];
       var closed = pts.length > 3 && first[0] === last[0] && first[1] === last[1];
-      if (l.major) { majors.push({ level: l.level, pts: pts, len: length(pts) }); }
-      polyline(body, l.major ? 'CONTOURS_MAJOR' : 'CONTOURS_MINOR', closed ? pts.slice(0, -1) : pts, closed, l.level);
+      if (l.major) majors.push({ level: l.level, pts: pts, len: length(pts) });
+      polyline(body, prefix + (l.major ? '_MAJOR' : '_MINOR'), closed ? pts.slice(0, -1) : pts, closed, l.level);
     });
-
-    // 2.5 mm on paper at the scale where the site is about 30 cm wide
-    var size = Math.sqrt(site.area), textH = Math.max(0.5, Math.min(25, size / 120)), placed = [];
     // Several places per line, so neighbouring lines on a slope get one too
     majors.sort(function(a, b) { return b.len - a.len; }).forEach(function(m) {
       if (placed.length >= MAX_LABELS || m.len < textH * 6) return;
@@ -197,40 +213,53 @@
         var at = along(m.pts, m.len * part);
         if (!at || placed.some(function(q) { return Math.hypot(q[0] - at.p[0], q[1] - at.p[1]) < size / 12; })) return false;
         placed.push(at.p);
-        label(body, 'CONTOURS_TEXT', at.p, m.level, textH, String(m.level), at.angle, true);
+        label(body, prefix + '_TEXT', at.p, m.level, textH, String(m.level), at.angle, true);
         return true;
       });
     });
+  }
+
+  // Text block below the site; extends the drawing's extent
+  function infoBlock(body, site, ext, lines) {
+    var textH = textHeight(site);
+    lines.forEach(function(line, i) {
+      label(body, 'SITE_INFO', [ext.minX, ext.minY - textH * (3 + i * 1.8)], 0, textH, line, 0, false);
+    });
+    ext.minY -= textH * (3 + lines.length * 1.8);
+  }
+
+  function credit(g) {
+    return g.sourceKey === 'mapterhorn' ? 'Terrain (c) Mapterhorn and its sources (https://mapterhorn.com/attribution)' : g.source;
+  }
+
+  // ---- Export ----
+
+  // { text, contours, faces, tinCell, epsg }
+  async function build(site, withTin) {
+    var g = site.grid, proj = await kit.utmProjector(site);
+    var contours = kit.computeContours(site);
+    var o = outline(site, proj), body = [];
+    polyline(body, 'SITE_BOUNDARY', o.ring, true, 0);
+    contourLines(body, site, proj, contours.lines, 'CONTOURS');
 
     var faces = 0, step = withTin ? tinStep(g) : 0;
     if (withTin) {
       tin(g, step).forEach(function(t) {
-        var p = t.map(function(v) { var q = proj.en(v[0], v[1]); return [f3(q[0]), f3(q[1]), f3(v[2])]; });
-        body.push('0', '3DFACE', '8', 'TERRAIN_TIN');
-        // A triangle repeats its third corner as the fourth
-        [p[0], p[1], p[2], p[2]].forEach(function(q, i) { body.push('1' + i, q[0], '2' + i, q[1], '3' + i, q[2]); });
+        face(body, 'TERRAIN_TIN', t.map(function(v) { var q = proj.en(v[0], v[1]); return [q[0], q[1], v[2]]; }));
         faces++;
       });
     }
 
-    var credit = g.sourceKey === 'mapterhorn' ? 'Terrain (c) Mapterhorn and its sources (https://mapterhorn.com/attribution)' : g.source;
-    var info = [
+    infoBlock(body, site, o.ext, [
       site.name + ' - existing terrain, geoBIM.app, ' + new Date().toISOString().slice(0, 10),
       'Coordinates: EPSG:' + proj.info.epsg + ' (' + proj.name + '), 1 drawing unit = 1 m',
       'Heights: ' + g.datum,
       'Contours every ' + contours.interval + ' m; grid ' + g.cell + ' m' + (g.pixelM ? ', source data about ' + g.pixelM.toFixed(1) + ' m' : '') +
         (withTin ? '; surface every ' + Number((step * g.cell).toFixed(2)) + ' m' : ''),
-      credit,
+      credit(g),
       'Sampled terrain without breaklines, not an official survey.'
-    ];
-    info.forEach(function(line, i) {
-      label(body, 'SITE_INFO', [ext.minX, ext.minY - textH * (3 + i * 1.8)], 0, textH, line, 0, false);
-    });
-    ext.minY -= textH * (3 + info.length * 1.8);
-
-    // CRLF as AutoCAD writes it
-    var all = head(ext).concat(['0', 'SECTION', '2', 'ENTITIES'], body, ['0', 'ENDSEC', '0', 'EOF', '']);
-    return { text: all.join('\r\n'), contours: contours.lines.length, faces: faces, tinCell: step * g.cell, epsg: proj.info.epsg };
+    ]);
+    return { text: assemble(o.ext, LAYERS, body), contours: contours.lines.length, faces: faces, tinCell: step * g.cell, epsg: proj.info.epsg };
   }
 
   async function exportDxf(site) {
@@ -274,5 +303,9 @@
 
   SA.exportDxf = exportDxf;
   SA.buildDxf = build;
+
+  // For the other DXF export (site-analysis-planned.js)
+  SA.dxfKit = { MAX_FACES: MAX_FACES, polyline: polyline, polyline3d: polyline3d, face: face, label: label, outline: outline,
+                textHeight: textHeight, contourLines: contourLines, infoBlock: infoBlock, credit: credit, assemble: assemble };
 
 })();

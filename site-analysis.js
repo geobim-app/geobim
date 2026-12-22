@@ -3378,7 +3378,8 @@
   SA.exportKit = { utmProjector: utmProjector, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
                    fileBase: fileBase, download: download, status: status, num: num,
                    CUT_EPS: CUT_EPS, gradingUnit: gradingUnit, rasterCanvas: rasterCanvas, ds: ds, rgb: rgb, cssVar: cssVar,
-                   cesiumColor: cesiumColor, iconBtn: iconBtn, flyToLocal: flyToLocal };
+                   cesiumColor: cesiumColor, iconBtn: iconBtn, flyToLocal: flyToLocal,
+                   gradingItems: gradingItems, contourInterval: contourInterval, xmlEsc: xmlEsc };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
