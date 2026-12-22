@@ -88,7 +88,7 @@
 
   // Does the route run through an applied planum of the site analysis?
   function meetsPlanum(route) {
-    var items = kit.gradingItems(), t = route.terrain, mid = t.grid.q.indexOf(0);
+    var items = kit.gradingItems(), t = route.terrain, mid = t.grid.mid;
     return !!items.length && route.result.slices.some(function(sl, i) {
       var T = t.T[i * t.grid.nq + mid], d = route.crs.inverse(sl.x, sl.y);
       return isFinite(T) && items.some(function(it) { return Math.abs(it.heightAt(d[0], d[1], T) - T) > 0.01; });
@@ -101,11 +101,10 @@
 
   function roadSections(route, N) {
     var all = route.result.slices, step = Math.ceil(all.length / MAX_STEPS), s = [];
-    all.forEach(function(sl, i) { if (i % step === 0) s.push(sl.s0); });
+    all.forEach(function(sl, i) { if (i % step === 0 || sl.left !== all[i - 1].left || sl.right !== all[i - 1].right) s.push(sl.s0); });
     s.push(all[all.length - 1].s1);
-    var sec = route.section;
     return s.map(function(v) {
-      var p = GEO.pointAt(route.axis, v), z = GEO.gradientAt(route.profile, v).z, d = route.crs.inverse(p.x, p.y), n = N(d[0], d[1]);
+      var sec = EARTH.sectionFor(route.section, v), p = GEO.pointAt(route.axis, v), z = GEO.gradientAt(route.profile, v).z, d = route.crs.inverse(p.x, p.y), n = N(d[0], d[1]);
       function at(q, down) {
         return RD.toCartesian(route, p.x + q * Math.cos(p.az), p.y - q * Math.sin(p.az), z + n + sec.pavement + EARTH.formationOffset(sec, q) - down);
       }

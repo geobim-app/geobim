@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "a44a248",
+ "commit": "ccfbc2c",
  "commitDate": "2026-12-22",
  "branch": "feat/route-design",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 24,
+ "unreleased": 25,
  "cesium": "1.147",
  "counts": {
   "scripts": 127,
   "local": 120,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 130,
-  "jsLines": 58308,
+  "jsFiles": 132,
+  "jsLines": 58791,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 43,
@@ -1100,12 +1100,12 @@
    "purpose": "Panel UI: icon rail, floating panels, phone layout, search bar, panel tour"
   },
   {
-   "file": "geoid_terrain.js",
-   "lines": 1115,
-   "purpose": "EGM2008 geoid as 3D terrain visualisation"
+   "file": "route-design.js",
+   "lines": 1140,
+   "purpose": "Panel “Route”: drawing, terrain heights, result in panel and map"
   }
  ],
- "largestShare": 0.3,
+ "largestShare": 0.298,
  "rules": [
   {
    "n": 1,
@@ -1185,15 +1185,6 @@
  },
  "findings": [
   {
-   "id": "claude-missing",
-   "title": "CLAUDE.md nennt 2 Dateien, die es im Repo nicht gibt",
-   "detail": "Claude liest CLAUDE.md zu Beginn jeder Session. Ein Name, den es nicht gibt, führt in die Irre.",
-   "items": [
-    "route-terrain.js",
-    "route-scenes.js"
-   ]
-  },
-  {
    "id": "module-reference",
    "title": "32 von 120 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
@@ -1234,9 +1225,10 @@
   },
   {
    "id": "unreleased",
-   "title": "24 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "25 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Abschnitte mit eigenem Querschnitt",
     "Route: Trasse im 3D-Gelände und in Szenen",
     "Route: Radien vorschlagen",
     "Route: Querschnitt an jeder Station",

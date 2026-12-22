@@ -97,7 +97,7 @@
       var route = {
         id: ++seq, name: 'Route ' + seq, crs: crs, points: pts, axis: null,
         grade: [], auto: true, maxGrade: START_GRADE, profile: null,
-        section: EARTH.defaults(), bulking: 1,
+        section: Object.assign(EARTH.defaults(), { parts: [] }), bulking: 1,
         design: Object.assign({}, START_DESIGN), suggested: null,
         source: nl && SA.heightSources.ahn ? 'ahn' : SA.settings.source,
         band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: [],
@@ -134,7 +134,7 @@
   // may fill the room between two points exactly.
   // ===============================
 
-  var STATE_VERSION = 1, MAX_POINTS = 1000, MAX_ROUTES = 100;
+  var STATE_VERSION = 1, MAX_POINTS = 1000, MAX_ROUTES = 100, MAX_PARTS = 200;
   var loads = 0;                 // a newer load or clear stops an older one
 
   function exportState() {
@@ -145,7 +145,7 @@
         name: r.name, epsg: r.crs.epsg, lon: at[0], lat: at[1],
         points: r.points.map(function(p) { return { x: p.x, y: p.y, r: p.r, h: p.h }; }),
         grade: r.grade.map(function(g) { return { s: g.s, z: g.z, h: g.h || 0 }; }),
-        auto: r.auto, maxGrade: r.maxGrade, section: Object.assign({}, r.section), bulking: r.bulking,
+        auto: r.auto, maxGrade: r.maxGrade, section: JSON.parse(JSON.stringify(r.section)), bulking: r.bulking,
         design: Object.assign({}, r.design), source: r.source, show3d: r.show3d
       };
       if (r.result) out.summary = { lengthM: Math.round(r.axis.length * 100) / 100, cutM3: Math.round(r.result.cut), fillM3: Math.round(r.result.fill), source: r.terrain.source, datum: r.terrain.datum };
@@ -178,6 +178,13 @@
     var section = EARTH.defaults(), design = Object.assign({}, START_DESIGN), nums = {};
     takeNumbers(section, st.section, ['left', 'right', 'crossfall', 'pavement', 'slopeCut', 'slopeFill'], { crossfall: 100 });
     if (st.section && st.section.crossfallType === 'oneway') section.crossfallType = 'oneway';
+    section.parts = (st.section && Array.isArray(st.section.parts) ? st.section.parts : []).filter(function(p) {
+      return p && isNum(p.from) && isNum(p.to) && isNum(p.taper);
+    }).slice(0, MAX_PARTS).map(function(p) {
+      var part = { from: p.from, to: p.to, taper: p.taper, left: section.left, right: section.right, slopeCut: section.slopeCut, slopeFill: section.slopeFill };
+      takeNumbers(part, p, ['left', 'right', 'slopeCut', 'slopeFill']);
+      return part;
+    });
     takeNumbers(design, st.design, Object.keys(START_DESIGN));
     takeNumbers(nums, st, ['maxGrade', 'bulking'], { maxGrade: 100 });
     var graded = st.auto === false && list(st.grade, ['s', 'z', 'h']);
@@ -242,11 +249,11 @@
 
   function terrainKey(route) {
     var s = route.section;
-    return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), s.left, s.right, route.source, route.band]);
+    return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), s.left, s.right, s.parts.map(function(p) { return [p.from, p.to, p.taper, p.left, p.right]; }), route.source, route.band]);
   }
 
   async function sampleTerrain(route, job) {
-    var key = terrainKey(route), width = route.section.left + route.section.right + 2 * route.band, dsq = { ds: 1, dq: 0.5 };
+    var key = terrainKey(route), wide = EARTH.widest(route.section), width = wide.left + wide.right + 2 * route.band, dsq = { ds: 1, dq: 0.5 };
     while (route.axis.length / dsq.ds * width / dsq.dq > MAX_SAMPLES) { dsq.ds *= 2; dsq.dq *= 2; }
     var grid = EARTH.layout(route.axis, route.section, { ds: dsq.ds, dq: dsq.dq, band: route.band });
     var lons = new Array(grid.x.length), lats = new Array(grid.x.length);
@@ -308,7 +315,7 @@
   // How far the earthworks reach beyond the edges
   function reach(route) {
     return route.result.slices.reduce(function(m, sl) {
-      return Math.max(m, -sl.qLeft - route.section.left, sl.qRight - route.section.right);
+      return Math.max(m, -sl.qLeft - sl.left, sl.qRight - sl.right);
     }, 0);
   }
 
@@ -398,9 +405,9 @@
               new Cesium.PolylineDashMaterialProperty({ color: color('--error', '#f87171'), dashLength: 12 }));
     }
     if (route.result) {
-      var s = route.section, limit = new Cesium.PolylineDashMaterialProperty({ color: color('--sa-contour-major', '#ffd54f'), dashLength: 10 });
-      addLine(route, sliceLine(route, function() { return -s.left; }), 2, Cesium.Color.WHITE);
-      addLine(route, sliceLine(route, function() { return s.right; }), 2, Cesium.Color.WHITE);
+      var limit = new Cesium.PolylineDashMaterialProperty({ color: color('--sa-contour-major', '#ffd54f'), dashLength: 10 });
+      addLine(route, sliceLine(route, function(sl) { return -sl.left; }), 2, Cesium.Color.WHITE);
+      addLine(route, sliceLine(route, function(sl) { return sl.right; }), 2, Cesium.Color.WHITE);
       addLine(route, sliceLine(route, function(sl) { return sl.qLeft; }), 2, limit);
       addLine(route, sliceLine(route, function(sl) { return sl.qRight; }), 2, limit);
       route.flat = route.entities.slice(1, 3);
@@ -665,8 +672,8 @@
       ' value="' + (isFinite(value) ? Number(value.toFixed(digits)) : '') + '" step="' + (step || Math.pow(10, -digits)) + '" aria-label="' + label + '">';
   }
 
-  function field(label, name, value, digits, step) {
-    return '<label class="rd-field"><span>' + label + '</span>' + input(name, value, digits, label, undefined, step) + '</label>';
+  function field(label, name, value, digits, step, index) {
+    return '<label class="rd-field"><span>' + label + '</span>' + input(name, value, digits, label, index, step) + '</label>';
   }
 
   function select(label, name, value, options) {
@@ -817,6 +824,47 @@
       ' The grade is the one after each point.</div>';
   }
 
+  // Parts of the route with their own widths and slopes
+  var PASSING = { length: 20, taper: 10, wider: 2.5 };      // m, starting values
+
+  function addPart(route, wider) {
+    var a = route.axis, s = route.section, len = Math.min(PASSING.length, a.length * 0.4), taper = Math.min(PASSING.taper, a.length * 0.1), half = len / 2 + taper;
+    if (s.parts.length >= MAX_PARTS) return;
+    // as near to the middle as there is room
+    var mid = (a.start + a.end) / 2, spots = [];
+    for (var d = 0; d <= a.length / 2 - half + 1e-6; d += 5) spots.push(mid + d, mid - d);
+    var at = spots.find(function(m) {
+      return s.parts.every(function(p) { return m + half <= p.from - p.taper || m - half >= p.to + p.taper; });
+    });
+    if (at === undefined) { status('No room for another section', 'error'); return; }
+    function r(v) { return Math.round(v * 10) / 10; }
+    s.parts.push({ from: r(at - len / 2), to: r(at + len / 2), taper: r(taper), left: s.left, right: s.right + wider, slopeCut: s.slopeCut, slopeFill: s.slopeFill });
+    openDetails['section' + (s.parts.length - 1)] = true;
+    update(route);
+  }
+
+  function removePart(route, i) {
+    route.section.parts.splice(i, 1);
+    for (var k = i; k <= route.section.parts.length; k++) openDetails['section' + k] = openDetails['section' + (k + 1)];
+    update(route);
+  }
+
+  function partsList(route) {
+    var a = route.axis, can = a && a.ok;
+    return '<div class="rd-parts-title">Sections of their own</div>' + route.section.parts.map(function(p, i) {
+      var outside = can && (p.from >= a.end || p.to <= a.start);
+      return '<details class="rd-details rd-part"><summary>Station ' + station(p.from) + '–' + station(p.to) + ': ' + num(p.left, 2) + ' / ' + num(p.right, 2) + ' m' + (outside ? ' <span class="rd-bad">not on the route</span>' : '') + '</summary>' +
+        field('From station', 'partFrom', p.from, 1, 1, i) + field('To station', 'partTo', p.to, 1, 1, i) + field('Transition m, before and after', 'partTaper', p.taper, 1, 1, i) +
+        field('Width left m', 'partLeft', p.left, 2, 0.25, i) + field('Width right m', 'partRight', p.right, 2, 0.25, i) +
+        field('Cut slope 1:', 'partCut', p.slopeCut, 2, 0.1, i) + field('Fill slope 1:', 'partFill', p.slopeFill, 2, 0.1, i) +
+        '<button type="button" class="modern-btn modern-btn-secondary" data-route="part-remove" data-index="' + i + '"><i data-lucide="trash-2"></i><span>Remove section</span></button></details>';
+    }).join('') +
+      // the message at the top of the card may be out of sight here
+      (route.error && route.section.parts.length ? warn(esc(route.error)) : '') +
+      '<div class="rd-suggest"><button type="button" class="modern-btn modern-btn-secondary" data-route="part-passing" title="Wider on the right by ' + num(PASSING.wider, 1) + ' m over ' + PASSING.length + ' m"' + (can ? '' : ' disabled') + '><i data-lucide="plus"></i><span>Passing place</span></button>' +
+      '<button type="button" class="modern-btn modern-btn-secondary" data-route="part-add" title="Stretch with its own widths and slopes"' + (can ? '' : ' disabled') + '><i data-lucide="plus"></i><span>Section</span></button></div>';
+  }
+
   function sectionTab(route) {
     var s = route.section;
     return field('Width left m', 'left', s.left, 2, 0.25) + field('Width right m', 'right', s.right, 2, 0.25) +
@@ -824,7 +872,8 @@
       field('Crossfall %', 'crossfall', s.crossfall * 100, 1, 0.5) +
       field('Pavement m', 'pavement', s.pavement, 2, 0.05) +
       field('Cut slope 1:', 'slopeCut', s.slopeCut, 2, 0.1) + field('Fill slope 1:', 'slopeFill', s.slopeFill, 2, 0.1) +
-      '<div class="modern-hint">One cross-section for the whole route. One way: positive falls to the right. The pavement is the depth from the road surface to the formation level. Starting values, not taken from a standard.</div>';
+      partsList(route) +
+      '<div class="modern-hint">Sections of their own replace widths and slopes between two stations. Their stations stay when the axis changes. One way: positive falls to the right. The pavement is the depth from the road surface to the formation level. Starting values, not taken from a standard.</div>';
   }
 
   var WARN_TEXT = {
@@ -938,6 +987,9 @@
         route.suggested = null;
         changedAxis(route);
         break;
+      case 'part-passing': addPart(route, PASSING.wider); break;
+      case 'part-add': addPart(route, 0); break;
+      case 'part-remove': removePart(route, i); break;
       case 'fit': route.auto = true; route.band = BAND; update(route); break;
       case 'point-add':
         a = route.points[i]; c = route.points[i + 1];
@@ -982,6 +1034,13 @@
     pavement: { min: 0, max: 5, set: function(r, v) { r.section.pavement = v; } },
     slopeCut: { min: 0.05, max: 20, set: function(r, v) { r.section.slopeCut = v; } },
     slopeFill: { min: 0.05, max: 20, set: function(r, v) { r.section.slopeFill = v; } },
+    partFrom: { min: 0, set: function(r, v, i) { r.section.parts[i].from = v; } },
+    partTo: { min: 0, set: function(r, v, i) { r.section.parts[i].to = v; } },
+    partTaper: { min: 0, max: 500, set: function(r, v, i) { r.section.parts[i].taper = v; } },
+    partLeft: { min: 0, max: 50, set: function(r, v, i) { var p = r.section.parts[i]; if (v + p.right > 0) p.left = v; } },
+    partRight: { min: 0, max: 50, set: function(r, v, i) { var p = r.section.parts[i]; if (v + p.left > 0) p.right = v; } },
+    partCut: { min: 0.05, max: 20, set: function(r, v, i) { r.section.parts[i].slopeCut = v; } },
+    partFill: { min: 0.05, max: 20, set: function(r, v, i) { r.section.parts[i].slopeFill = v; } },
     bulking: { min: 0.1, max: 3, set: function(r, v) { r.bulking = v; } }
   };
 

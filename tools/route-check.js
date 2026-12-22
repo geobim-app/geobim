@@ -426,6 +426,47 @@ title('9f Gelände in der Karte: Sollhöhe als Funktion');
   abs('vor dem Anfang unverändert [m]', 299, at(before.x - 2 * Math.sin(AZ), before.y - 2 * Math.cos(AZ), 299), 0, 'm');
 }
 
+// ---------------------------------------------------------------- 9g
+title('9g Abschnitte mit eigenem Querschnitt');
+{
+  // Embankment of height h on level ground: area = b·h + (nL + nR)/2·h², linear
+  // in width and slope, so a transition counts with the mean of both areas
+  const L = 200, h = 1.5, axis = straight(L), prof = level(axis, 301.5), flat = () => 300, area = (b, n) => b * h + n * h * h;
+  const part = o => ({ from: 80, to: 110, taper: 0, left: 2, right: 2, slopeCut: 1.5, slopeFill: 2, ...o });
+  const vol = parts => run(axis, prof, section({ parts }), flat);
+  const A = area(4, 2), B = area(6.5, 2), C = area(4, 3);
+  abs('30 m lang 2,5 m breiter, ohne Übergang [m³]', A * 170 + B * 30, vol([part({ right: 4.5 })]).fill, 1e-6, 'm³');
+  abs('mit 12,3 m Übergang [m³]', A * (170 - 24.6) + B * 30 + (A + B) / 2 * 24.6, vol([part({ right: 4.5, taper: 12.3 })]).fill, 1e-6, 'm³');
+  abs('andere Böschung mit Übergang [m³]', A * (170 - 20) + C * 30 + (A + C) / 2 * 20, vol([part({ slopeFill: 3, taper: 10 })]).fill, 1e-6, 'm³');
+  abs('zwei Abschnitte, direkt aneinander [m³]', A * 140 + B * 30 + C * 30, vol([part({ slopeFill: 3, from: 110, to: 140 }), part({ right: 4.5 })]).fill, 1e-6, 'm³');
+  abs('über das Ende hinaus [m³]', A * 180 + B * 20, vol([part({ right: 4.5, from: 180, to: 230 })]).fill, 1e-6, 'm³');
+  abs('schmaler als der Rest, links 0 [m³]', A * 170 + area(2, 2) * 30, vol([part({ left: 0 })]).fill, 1e-6, 'm³');
+  const code = parts => { try { vol(parts); return 'keiner'; } catch (e) { return /overlap/.test(e.message) ? 'overlap' : /end after/.test(e.message) ? 'order' : e.message; } };
+  same('Übergänge überlappen', 'overlap', code([part({ taper: 6 }), part({ from: 120, to: 130, taper: 6 })]));
+  same('Ende vor Anfang', 'order', code([part({ to: 70 })]));
+
+  // uneven terrain, bend: same values as the rest change nothing, the drawn
+  // section has the area of the slice, the changed terrain has the same volume
+  const ax = bend(40, 1.1, 70), pr = level(ax, 300.6, 0.02), hill = (x, y) => 301 + 1.6 * Math.sin((x - X0) / 17) + 1.1 * Math.cos((y - Y0) / 23);
+  const base = section({ pavement: 0.4, crossfall: 0.03, crossfallType: 'crown' }), opts = { ds: 0.5, dq: 0.25 };
+  const none = run(ax, pr, base, hill, opts), copy = run(ax, pr, { ...base, parts: [part({ from: 50, to: 70, taper: 8 })] }, hill, opts);
+  rel('gleiche Werte: Abtrag [m³]', none.cut, copy.cut, 0.01);
+  rel('gleiche Werte: Auftrag [m³]', none.fill, copy.fill, 0.01);
+  const sec = { ...base, parts: [part({ from: 50, to: 70, taper: 8, right: 4.5, slopeFill: 2.5 })] };
+  const grid = E.layout(ax, sec, opts), T = Float64Array.from(grid.x, (x, i) => hill(x, grid.y[i])), r = E.compute(grid, pr, sec, T);
+  let worst = 0;
+  r.slices.forEach(sl => { const c = E.sectionAt(grid, r, sec, T, sl.s); worst = Math.max(worst, Math.abs(c.cutArea - sl.cutArea), Math.abs(c.fillArea - sl.fillArea)); });
+  abs('gezeichnete Flächen, größte Abweichung [m²]', 0, worst, 1e-9, 'm²');
+  const at = E.designAt(ax, pr, sec, r), c = 0.25, xs = r.slices.map(s => s.x), ys = r.slices.map(s => s.y);
+  let cut = 0, fill = 0;
+  for (let x = Math.min(...xs) - 20 + c / 2; x < Math.max(...xs) + 20; x += c) for (let y = Math.min(...ys) - 20 + c / 2; y < Math.max(...ys) + 20; y += c) {
+    const t = hill(x, y), d = t - at(x, y, t);
+    if (d > 0) cut += d * c * c; else fill -= d * c * c;
+  }
+  rel('Abtrag im Gelände gegen Achse [m³]', r.cut, cut, 0.5);
+  rel('Auftrag im Gelände gegen Achse [m³]', r.fill, fill, 0.5);
+}
+
 // ---------------------------------------------------------------- 10
 title('10 Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
 {
