@@ -1050,6 +1050,43 @@
     return Math.min(Math.max(T, t - d / nF), t + d / nC);
   }
 
+  // Planum level: cut = fill, given, or the highest / lowest level where the
+  // planum needs only cut / only fill. Those two have slopes on one side only:
+  // where the terrain falls away from a cut planum it stays as it is. The
+  // missing slope is a ratio near 0, a vertical that nothing reaches.
+  var LEVEL_MODES = ['balanced', 'cut', 'fill', 'fixed'];
+  var NO_SLOPE = 1e-6;
+
+  function levelMode(v) { return LEVEL_MODES.indexOf(v) >= 0 ? v : 'balanced'; }
+  function cutRatio(gr) { return gr.levelMode === 'fill' ? NO_SLOPE : gr.slopeCut; }
+  function fillRatio(gr) { return gr.levelMode === 'cut' ? NO_SLOPE : gr.slopeFill; }
+
+  function slopeText(gr) {
+    var c = cutRatio(gr) !== NO_SLOPE, f = fillRatio(gr) !== NO_SLOPE;
+    return 'slopes' + (c ? ' cut 1:' + gr.slopeCut : '') + (f ? ' fill 1:' + gr.slopeFill : '') + (c ? (f ? '' : ', cut only') : ', fill only');
+  }
+
+  // Lowest (cut only) or highest (fill only) terrain in the planum, as planum
+  // level at the site centre. Each cell counts with the median of its 3 × 3
+  // surroundings, one source pixel apart: a single wrong pixel or a narrow
+  // ditch does not set the level, a slope or a corner keeps its true height.
+  function gradingOneSided(gg, mode, step) {
+    var best = mode === 'cut' ? Infinity : -Infinity;
+    for (var k = 0; k < gg.T.length; k++) {
+      if (gg.D[k] !== 0 || !isFinite(gg.T[k])) continue;
+      var i = k % gg.nx, j = (k - i) / gg.nx, v = [];
+      for (var b = -step; b <= step; b += step) for (var a = -step; a <= step; a += step) {
+        var ii = i + a, jj = j + b, T = ii < 0 || jj < 0 || ii >= gg.nx || jj >= gg.ny ? NaN : gg.T[jj * gg.nx + ii];
+        if (isFinite(T)) v.push(T);
+      }
+      // near missing heights the surroundings are lopsided
+      var h = v.length === 9 ? v.sort(function(p, q) { return p - q; })[4] : gg.T[k];
+      if (gg.O) h -= gg.O[k];
+      best = mode === 'cut' ? Math.min(best, h) : Math.max(best, h);
+    }
+    return best;
+  }
+
   // gg: { T, D, cell, W } — volumes split into planum (d = 0) and slopes
   function gradingVolumes(gg, t, nC, nF) {
     var a = gg.cell * gg.cell, r = { cut: 0, fill: 0, cutPlanum: 0, fillPlanum: 0, affected: 0, maxWidth: 0, bandHit: false };
@@ -1154,7 +1191,7 @@
     }
     gr.result = evaluateGrading(site);
     gr.result.N = (await undulation(site.frame.lon0, site.frame.lat0)).n;
-    if (gr.levelMode === 'balanced') gr.level = Math.round(gr.result.t * 100) / 100;
+    if (gr.levelMode !== 'fixed') gr.level = Math.round(gr.result.t * 100) / 100;
     drawGrading(site);
     updateTerrain();
     refreshProfileGrading();
@@ -1165,8 +1202,10 @@
 
   function evaluateGrading(site) {
     var gr = site.grading, gg = gr.grid;
-    var t = gr.levelMode === 'fixed' && isFinite(gr.level) && gr.level !== null ? Number(gr.level) : gradingBalanced(gg, gr.slopeCut, gr.slopeFill);
-    var v = gradingVolumes(gg, t, gr.slopeCut, gr.slopeFill);
+    var t = gr.levelMode === 'fixed' && isFinite(gr.level) && gr.level !== null ? Number(gr.level)
+      : gr.levelMode === 'cut' || gr.levelMode === 'fill' ? gradingOneSided(gg, gr.levelMode, Math.max(1, Math.round((site.grid.pixelM || 0) / gg.cell)))
+      : gradingBalanced(gg, gr.slopeCut, gr.slopeFill);
+    var v = gradingVolumes(gg, t, cutRatio(gr), fillRatio(gr));
     v.t = t;
     v.cutSlopes = v.cut - v.cutPlanum;
     v.fillSlopes = v.fill - v.fillPlanum;
@@ -1180,7 +1219,7 @@
     var n = gg.T.length, mask = new Float32Array(n);
     for (var k = 0; k < n; k++) {
       if (!(gg.D[k] <= gg.W)) continue;
-      var diff = gg.T[k] - gradeHeight(gg.T[k], gg.D[k], r.t, gr.slopeCut, gr.slopeFill);
+      var diff = gg.T[k] - gradeHeight(gg.T[k], gg.D[k], r.t, cutRatio(gr), fillRatio(gr));
       mask[k] = Math.abs(diff) > CUT_EPS || gg.D[k] === 0 ? 1 : 0;
     }
     var mg = { nx: gg.nx, ny: gg.ny, h: mask, need: new Uint8Array(n).fill(1) };
@@ -1202,9 +1241,9 @@
     });
     if (gr.depth) {
       var p = palette(), dmax = 0;
-      for (k = 0; k < n; k++) if (mask[k]) dmax = Math.max(dmax, Math.abs(gg.T[k] - gradeHeight(gg.T[k], gg.D[k], r.t, gr.slopeCut, gr.slopeFill)));
+      for (k = 0; k < n; k++) if (mask[k]) dmax = Math.max(dmax, Math.abs(gg.T[k] - gradeHeight(gg.T[k], gg.D[k], r.t, cutRatio(gr), fillRatio(gr))));
       var canvas = rasterCanvas({ nx: gg.nx, ny: gg.ny, h: gg.T, inside: mask }, function(k2) {
-        var diff = gg.T[k2] - gradeHeight(gg.T[k2], gg.D[k2], r.t, gr.slopeCut, gr.slopeFill);
+        var diff = gg.T[k2] - gradeHeight(gg.T[k2], gg.D[k2], r.t, cutRatio(gr), fillRatio(gr));
         if (Math.abs(diff) < CUT_EPS) return [p.grade[0], p.grade[1], p.grade[2], 70];
         var c = diff > 0 ? p.cut : p.fill;
         return [c[0], c[1], c[2], Math.round(90 + 130 * Math.min(1, Math.abs(diff) / (dmax || 1)))];
@@ -1240,7 +1279,7 @@
     var gr = site.grading, gs = gr.grid, rs = gr.result;
     return {
       site: site, gg: gs, t: rs.t, cut: rs.cut, fill: rs.fill,
-      R: function(k) { return gradeHeight(gs.T[k], gs.D[k], rs.t, gr.slopeCut, gr.slopeFill); },
+      R: function(k) { return gradeHeight(gs.T[k], gs.D[k], rs.t, cutRatio(gr), fillRatio(gr)); },
       planum: function(k) { return gs.D[k] === 0; },
       inBand: function(k) { return gs.D[k] <= gs.W && isFinite(gs.T[k]); }
     };
@@ -1270,7 +1309,7 @@
   function gradingItem(site) {
     var gr = site.grading, gg = gr.grid, r = gr.result;
     return {
-      fr: site.frame, ring: site.local, t: r.t, N: r.N || 0, nC: gr.slopeCut, nF: gr.slopeFill, W: gg.W,
+      fr: site.frame, ring: site.local, t: r.t, N: r.N || 0, nC: cutRatio(gr), nF: fillRatio(gr), W: gg.W,
       rect: Cesium.Rectangle.fromDegrees(gg.west, gg.south, gg.east, gg.north)
     };
   }
@@ -1384,7 +1423,7 @@
         var gr = s.grading, loc = s.frame.toLocal(p.lons[i], p.lats[i]);
         var d = polyDist(loc[0], loc[1], s.local);
         if (d > gr.grid.W) return;
-        var R = gradeHeight(out[i], d, gr.result.t, gr.slopeCut, gr.slopeFill);
+        var R = gradeHeight(out[i], d, gr.result.t, cutRatio(gr), fillRatio(gr));
         if (Math.abs(R - out[i]) > 1e-3) { out[i] = R; any = true; }
       });
     }
@@ -1405,7 +1444,7 @@
     var core = new Uint8Array(n), mask = new Uint8Array(n);
     for (var k = 0; k < n; k++) {
       if (!(gg.D[k] <= gg.W) || !isFinite(gg.T[k])) continue;
-      var diff = gg.T[k] - gradeHeight(gg.T[k], gg.D[k], r.t, gr.slopeCut, gr.slopeFill);
+      var diff = gg.T[k] - gradeHeight(gg.T[k], gg.D[k], r.t, cutRatio(gr), fillRatio(gr));
       if (Math.abs(diff) > CUT_EPS || gg.D[k] === 0) core[k] = 1;
     }
     for (k = 0; k < n; k++) {
@@ -1427,7 +1466,7 @@
     for (var k = 0; k < mask.length; k++) {
       if (!mask[k]) continue;
       var i = k % nx, j = (k - i) / nx;
-      var T = gg.T[k], R = gradeHeight(T, gg.D[k], r.t, gr.slopeCut, gr.slopeFill);
+      var T = gg.T[k], R = gradeHeight(T, gg.D[k], r.t, cutRatio(gr), fillRatio(gr));
       index[k] = verts.length;
       verts.push({ x: cellX(gg, i), y: cellY(gg, j), T: T, R: R, planum: gg.D[k] === 0 });
     }
@@ -1478,7 +1517,7 @@
       return out.join('\n');
     }
     var r = gr.result, g = site.grid;
-    var desc = 'Planum ' + r.t.toFixed(2) + ' m, slopes cut 1:' + gr.slopeCut + ' fill 1:' + gr.slopeFill +
+    var desc = 'Planum ' + r.t.toFixed(2) + ' m, ' + slopeText(gr) +
       ', cut ' + r.cut.toFixed(1) + ' m3, fill ' + r.fill.toFixed(1) + ' m3; heights ' + g.datum + '; source ' + g.source;
     var xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
@@ -1613,7 +1652,7 @@
           site: site.name, upAxis: 'Y', axes: 'X east, Y up, Z south (local metres)',
           origin: { longitude: site.frame.lon0, latitude: site.frame.lat0, height: Number(r.t.toFixed(3)), heightDatum: site.grid.datum },
           utm: utm ? { epsg: utm.epsg, easting: Number(utm.easting.toFixed(3)), northing: Number(utm.northing.toFixed(3)) } : null,
-          planumLevel: Number(r.t.toFixed(3)), slopeCut: gr.slopeCut, slopeFill: gr.slopeFill,
+          planumLevel: Number(r.t.toFixed(3)), slopeCut: cutRatio(gr) === NO_SLOPE ? null : gr.slopeCut, slopeFill: fillRatio(gr) === NO_SLOPE ? null : gr.slopeFill,
           cutM3: Number(r.cut.toFixed(1)), fillM3: Number(r.fill.toFixed(1))
         } }
       },
@@ -2370,6 +2409,13 @@
     none: 'No terrain loaded — switch to Mapterhorn terrain to see the grading.'
   };
 
+  // Cut only / fill only: what is left on the other side
+  function oneSidedNote(gr, r) {
+    var rest = gr.levelMode === 'cut' ? r.fill : gr.levelMode === 'fill' ? r.cut : 0;
+    if (rest < 0.5) return '';
+    return '<div class="sa-note">' + (gr.levelMode === 'cut' ? 'Narrow low spots are filled' : 'Narrow high spots are cut') + ' up to the level: ' + num(rest) + ' m³.</div>';
+  }
+
   function gradingBlock(site) {
     var gr = site.grading, sid = site.id, busy = !!SA.job, r = gr && gr.result;
     var on = !!(gr && gr.applied && r);
@@ -2383,20 +2429,22 @@
     html += '<div class="sa-grading">' +
       '<div class="sa-field-row">' +
         '<label class="modern-label-small" for="saGrMode' + sid + '">Planum</label>' +
-        '<select id="saGrMode' + sid + '" class="modern-select sa-select-small" data-sa-input="gr-mode" data-site="' + sid + '">' +
+        '<select id="saGrMode' + sid + '" class="modern-select sa-select-small" data-sa-input="gr-mode" data-site="' + sid + '" title="Balanced: cut = fill. Cut only: highest level without fill. Fill only: lowest level without cut.">' +
           '<option value="balanced"' + (gr.levelMode === 'balanced' ? ' selected' : '') + '>Balanced incl. slopes</option>' +
+          '<option value="cut"' + (gr.levelMode === 'cut' ? ' selected' : '') + '>Cut only</option>' +
+          '<option value="fill"' + (gr.levelMode === 'fill' ? ' selected' : '') + '>Fill only</option>' +
           '<option value="fixed"' + (gr.levelMode === 'fixed' ? ' selected' : '') + '>Fixed level</option>' +
         '</select>' +
         '<input type="number" step="0.01" class="modern-input sa-input-small" aria-label="Planum level (m)" title="Planum level (m)" value="' +
           (isFinite(gr.level) && gr.level !== null ? Number(gr.level).toFixed(2) : '') + '" data-sa-input="gr-level" data-site="' + sid + '"' +
-          (gr.levelMode === 'balanced' ? ' disabled' : '') + '>' +
+          (gr.levelMode !== 'fixed' ? ' disabled' : '') + '>' +
       '</div>' +
       '<div class="sa-field-row">' +
         '<span class="modern-label-small">Slopes</span>' +
-        '<label class="sa-ratio">cut 1:<input type="number" step="0.1" min="0.3" max="10" class="modern-input sa-input-tiny" value="' + gr.slopeCut +
-          '" data-sa-input="gr-cut" data-site="' + sid + '" aria-label="Cut slope 1:n"></label>' +
-        '<label class="sa-ratio">fill 1:<input type="number" step="0.1" min="0.3" max="10" class="modern-input sa-input-tiny" value="' + gr.slopeFill +
-          '" data-sa-input="gr-fill" data-site="' + sid + '" aria-label="Fill slope 1:n"></label>' +
+        (cutRatio(gr) === NO_SLOPE ? '' : '<label class="sa-ratio">cut 1:<input type="number" step="0.1" min="0.3" max="10" class="modern-input sa-input-tiny" value="' + gr.slopeCut +
+          '" data-sa-input="gr-cut" data-site="' + sid + '" aria-label="Cut slope 1:n"></label>') +
+        (fillRatio(gr) === NO_SLOPE ? '' : '<label class="sa-ratio">fill 1:<input type="number" step="0.1" min="0.3" max="10" class="modern-input sa-input-tiny" value="' + gr.slopeFill +
+          '" data-sa-input="gr-fill" data-site="' + sid + '" aria-label="Fill slope 1:n"></label>') +
       '</div>';
     if (r) {
       html += '<div class="sa-cf-sum">' +
@@ -2406,7 +2454,7 @@
         '<span>Net <b>' + num(r.net) + ' m³</b></span>' +
         '<span>Changed area <b>' + num(r.affectedM2 / 10000, 2) + ' ha</b></span>' +
         '<span>Slopes up to <b>' + num(r.maxWidth, 1) + ' m</b> wide</span>' +
-        '</div>' +
+        '</div>' + oneSidedNote(gr, r) +
         '<label class="sa-check"><input type="checkbox" data-sa-input="gr-depth" data-site="' + sid + '"' + (gr.depth ? ' checked' : '') + '> Depth raster (cut / fill)</label>';
       if (gr.grid.coarsened) html += '<div class="sa-warn"><i data-lucide="info"></i>Grading grid coarsened to ' + num(gr.grid.cell, 1) + ' m (max. ' + num(MAX_SAMPLES) + ' cells)</div>';
       if (r.bandHit) html += '<div class="sa-warn"><i data-lucide="info"></i>Slopes reach beyond ' + num(gr.grid.W) + ' m from the site — volumes are cut off there</div>';
@@ -2754,7 +2802,7 @@
         site.cut.swell = isFinite(f) && f >= 1 ? f : 1;
       } else if (kind.indexOf('gr-') === 0 && site.grading) {
         var gr = site.grading;
-        if (kind === 'gr-mode') gr.levelMode = t.value === 'fixed' ? 'fixed' : 'balanced';
+        if (kind === 'gr-mode') gr.levelMode = levelMode(t.value);
         else if (kind === 'gr-level') { var lv = Number(t.value); if (t.value === '' || !isFinite(lv)) return; gr.level = lv; }
         else if (kind === 'gr-cut' || kind === 'gr-fill') {
           var n = Number(t.value);
@@ -2981,7 +3029,7 @@
       var sg = s.grading;
       if (sg && typeof sg === 'object') {
         var gr = site.grading = newGrading();
-        gr.levelMode = sg.levelMode === 'fixed' ? 'fixed' : 'balanced';
+        gr.levelMode = levelMode(sg.levelMode);
         gr.level = isFinite(sg.level) && sg.level !== null ? Number(sg.level) : null;
         if (isFinite(sg.slopeCut) && sg.slopeCut >= 0.3 && sg.slopeCut <= 10) gr.slopeCut = Number(sg.slopeCut);
         if (isFinite(sg.slopeFill) && sg.slopeFill >= 0.3 && sg.slopeFill <= 10) gr.slopeFill = Number(sg.slopeFill);
@@ -3028,7 +3076,7 @@
   // Pure grid functions, exposed for checks with synthetic grids
   SA._internals = { derivatives: derivatives, gridStats: gridStats, traceLevel: traceLevel, volumesAt: volumesAt,
                     balancedTarget: balancedTarget, fillGaps: fillGaps, simplify: simplify,
-                    polyDist: polyDist, gradeHeight: gradeHeight, gradingVolumes: gradingVolumes, gradingBalanced: gradingBalanced };
+                    polyDist: polyDist, gradeHeight: gradeHeight, gradingVolumes: gradingVolumes, gradingBalanced: gradingBalanced, gradingOneSided: gradingOneSided };
   SA.computeGrading = function(site) {
     site = site && typeof site === 'object' ? site : findSite(site);
     return site ? computeGrading(site) : Promise.resolve();
