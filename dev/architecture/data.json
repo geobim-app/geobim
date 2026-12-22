@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-22",
- "commit": "32d1dcd",
+ "commit": "b250e80",
  "commitDate": "2026-12-22",
  "branch": "feat/route-design",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 22,
+ "unreleased": 23,
  "cesium": "1.147",
  "counts": {
   "scripts": 125,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 130,
-  "jsLines": 58049,
+  "jsLines": 58179,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 43,
@@ -1091,7 +1091,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.301,
+ "largestShare": 0.3,
  "rules": [
   {
    "n": 1,
@@ -1211,9 +1211,10 @@
   },
   {
    "id": "unreleased",
-   "title": "22 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "23 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Radien vorschlagen",
     "Route: Querschnitt an jeder Station",
     "Route: Transportweiten aus der Massenlinie",
     "Route: Höhenplan und Massenlinie",

@@ -68,6 +68,23 @@
 .rd-table .rd-bad { color: var(--warning); }
 
 .rd-table td { white-space: nowrap; }
+
+/* Why a radius was suggested, below its row */
+.rd-table .rd-reason td {
+  padding-top: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: left;
+  white-space: normal;
+}
+.rd-table .rd-reason.rd-bad td { color: var(--warning); }
+
+.rd-suggest {
+  display: flex;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+}
+.rd-suggest .modern-btn { flex: 1; }
 .rd-table .rd-actions { width: 1%; }
 
 .rd-actions .sa-icon-btn {

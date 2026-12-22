@@ -147,6 +147,7 @@
 | Feature | Description | Files |
 |---|---|---|
 | Draw a Route | Tangent points on the map (right-click or tap), dragged later; insert and remove points. A radius per point; if curves do not fit, the largest possible radius is given. Calculated in UTM, in RD New in the Netherlands. | `route-design.js`, `ui-route-section.js`, `route-geometry.js` |
+| Suggested Radii | “Suggest radii” in the Axis tab sets every radius from speed, side friction, crossfall, vehicles and the room between the points, with the reason per point; too tight curves are marked with the possible speed. Undo. Assumptions are editable, no check against a standard. | `route-design.js`, `route-geometry.js` |
 | Gradient | Starts along the smoothed terrain within the largest grade; grade points with station, height and vertical curve radius in a table. | `route-design.js`, `route-geometry.js` |
 | Cross-section | Widths, crossfall (crown or one way), pavement depth, cut and fill slopes. One section for the whole route. | `route-design.js`, `route-earthworks.js` |
 | Earthworks | Cut, fill, surplus or missing volume, greatest cut and fill on the axis; warnings with stations (tight curves, overlapping slopes, missing heights). Height sources as in the site analysis. Concept study, not for construction. | `route-design.js`, `route-earthworks.js` |

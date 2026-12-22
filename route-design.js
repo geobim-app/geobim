@@ -41,6 +41,8 @@
   var kit = SA.exportKit, num = kit.num, esc = kit.esc;
 
   var START_RADIUS = 20;         // m
+  // Starting values for suggested radii, all editable, not from a standard
+  var START_DESIGN = { speed: 30, friction: 0.15, vehicle: 15, deviation: 2 };
   var START_GRADE = 0.10;        // largest grade, decimal
   var MAX_LENGTH = 20000;        // m
   var MAX_SAMPLES = 400000;      // terrain points per route; coarser grid beyond
@@ -53,7 +55,7 @@
     afterRender: []     // hooks for extension modules (route-profile.js)
   };
   var openRoute = null, openTab = 'axis';
-  var seq = 0, source = null, drawBar = null, drag = null, dragEnd = 0, cameraTimer = null, stationMark = null, sectionMark = null, sectionTimer = null;
+  var seq = 0, source = null, drawBar = null, drag = null, dragEnd = 0, cameraTimer = null, openDetails = {}, stationMark = null, sectionMark = null, sectionTimer = null;
   var lastPointer = 'mouse', held = false, renderLater = false;
 
   function viewer() { return BimViewer.viewer; }
@@ -94,6 +96,7 @@
         id: ++seq, name: 'Route ' + seq, crs: crs, points: pts, axis: null,
         grade: [], auto: true, maxGrade: START_GRADE, profile: null,
         section: EARTH.defaults(), bulking: 1,
+        design: Object.assign({}, START_DESIGN), suggested: null,
         source: nl && SA.heightSources.ahn ? 'ahn' : SA.settings.source,
         band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: []
       };
@@ -589,17 +592,59 @@
     return 100 / line.surfaceDistance;
   }
 
+  // Everything a suggestion depends on: its reasons only hold as long as
+  // nothing of it changes
+  function suggestKey(route) {
+    return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), route.design, route.section.crossfall, route.section.crossfallType]);
+  }
+
+  function suggestRadii(route) {
+    var before = route.points.map(function(p) { return p.r; }), list;
+    try {
+      list = GEO.suggestRadii(route.points, Object.assign({ crossfall: route.section.crossfall, crossfallType: route.section.crossfallType }, route.design));
+    } catch (e) {
+      status(e.message, 'error');
+      return;
+    }
+    list.forEach(function(s, i) { if (s) route.points[i].r = s.r; });
+    route.suggested = { list: list, before: before, key: suggestKey(route) };
+    changedAxis(route);
+  }
+
+  function reasonText(s, design) {
+    switch (s.reason) {
+      case 'speed': return 'smallest radius for ' + num(design.speed) + ' km/h';
+      case 'vehicle': return 'smallest radius for the vehicles';
+      case 'deviation': return num(design.deviation, 1) + ' m inside the point';
+      case 'max': return 'slight bend, largest radius used';
+      case 'leg': return 'limited by the distance to point ' + (s.other + 1);
+      case 'tight': return 'too tight: ' + num(s.min) + ' m needed, limited by the distance to point ' + (s.other + 1) + '; up to ' + num(Math.floor(s.speed)) + ' km/h';
+      case 'reversal': return 'the route turns back on itself';
+      default: return 'no bend';
+    }
+  }
+
   function axisTab(route) {
-    var a = route.axis, last = route.points.length - 1;
+    var a = route.axis, last = route.points.length - 1, d = route.design;
+    var hints = route.suggested && route.suggested.key === suggestKey(route) ? route.suggested : null;
     var rows = route.points.map(function(p, i) {
       var inner = i > 0 && i < last, q = a && a.points[i];
       return '<tr><td>' + (i + 1) + '</td>' +
         '<td>' + (inner ? input('radius', p.r, 1, 'Radius at point ' + (i + 1) + ' in metres', i, 1) : '–') + '</td>' +
         '<td>' + (inner && q ? num(Math.abs(q.delta) * 180 / Math.PI, 1) + '° ' + (q.delta > 0 ? 'right' : q.delta < 0 ? 'left' : '') : '–') + '</td>' +
         '<td class="rd-actions">' + iconBtn('point-add', i, 'plus', 'Insert a point after point ' + (i + 1), i === last) +
-        iconBtn('point-remove', i, 'trash-2', 'Remove point ' + (i + 1), last < 2) + '</td></tr>';
+        iconBtn('point-remove', i, 'trash-2', 'Remove point ' + (i + 1), last < 2) + '</td></tr>' +
+        (hints && hints.list[i] ? '<tr class="rd-reason' + (hints.list[i].reason === 'tight' || hints.list[i].reason === 'reversal' ? ' rd-bad' : '') + '"><td></td><td colspan="3">' + reasonText(hints.list[i], d) + '</td></tr>' : '');
     }).join('');
     var html = '<table class="rd-table"><thead><tr><th>Point</th><th>Radius m</th><th>Bend</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    if (last > 1) {
+      html += '<div class="rd-suggest"><button type="button" class="modern-btn modern-btn-secondary" data-route="suggest" title="Sets the radius of every point from speed, crossfall, vehicles and the room between the points"><i data-lucide="wand-sparkles"></i><span>Suggest radii</span></button>' +
+        (hints ? '<button type="button" class="modern-btn modern-btn-secondary" data-route="suggest-undo" title="Back to the radii before the suggestion"><i data-lucide="undo-2"></i><span>Undo</span></button>' : '') + '</div>' +
+        '<details class="rd-details"><summary>Assumptions: ' + num(d.speed) + ' km/h, friction ' + num(d.friction, 2) + '</summary>' +
+        field('Speed km/h', 'speed', d.speed, 0, 5) + field('Side friction used', 'friction', d.friction, 2, 0.01) +
+        field('Vehicles need m', 'vehicle', d.vehicle, 1, 1) + field('Inside the point by up to m', 'deviation', d.deviation, 1, 0.5) +
+        '<div class="modern-hint">Smallest radius = v² / (127 · (friction + crossfall towards the centre)). On a crown the outer half falls outwards. Starting values, not a check against a standard.</div></details>';
+    }
     if (a && a.ok) {
       var kinks = a.warnings.filter(function(w) { return w.code === 'kink'; }).map(function(w) { return w.index + 1; });
       if (kinks.length) html += warn('No curve at point ' + kinks.join(', ') + ': volumes at the bend are not exact');
@@ -753,10 +798,14 @@
     renderLater = false;
     var list = byId('rdList');
     if (!list) return;
-    var key = focusKey(list), details = list.querySelector('.rd-details'), expanded = details && details.open;
+    var key = focusKey(list), open = openDetails;
     list.innerHTML = RD.routes.length ? RD.routes.map(card).join('') : '<div class="sa-empty">No route yet — draw one on the map.</div>';
-    details = list.querySelector('.rd-details');
-    if (details && expanded) details.open = true;
+    // opened blocks stay open, per tab
+    list.querySelectorAll('.rd-details').forEach(function(d, i) {
+      var id = openTab + i;
+      if (open[id]) d.open = true;
+      d.addEventListener('toggle', function() { open[id] = d.open; });
+    });
     var again = key && list.querySelector(key);
     if (again) again.focus({ preventScroll: true });
     if (window.lucide) lucide.createIcons();
@@ -790,6 +839,12 @@
       case 'tab': openTab = b.dataset.tab; render(); break;
       case 'zoom': flyTo(route); break;
       case 'remove': removeRoute(route); break;
+      case 'suggest': suggestRadii(route); break;
+      case 'suggest-undo':
+        if (route.suggested) route.points.forEach(function(p, k) { p.r = route.suggested.before[k]; });
+        route.suggested = null;
+        changedAxis(route);
+        break;
       case 'fit': route.auto = true; route.band = BAND; update(route); break;
       case 'point-add':
         a = route.points[i]; c = route.points[i + 1];
@@ -820,6 +875,10 @@
   // Anything else puts the old value back.
   var FIELDS = {
     radius: { min: 0, set: function(r, v, i) { r.points[i].r = v; } },
+    speed: { min: 5, max: 130, design: true, set: function(r, v) { r.design.speed = v; } },
+    friction: { min: 0.02, max: 0.6, design: true, set: function(r, v) { r.design.friction = v; } },
+    vehicle: { min: 0, max: 200, design: true, set: function(r, v) { r.design.vehicle = v; } },
+    deviation: { min: 0.1, max: 100, design: true, set: function(r, v) { r.design.deviation = v; } },
     station: { min: 0, set: function(r, v, i) { r.grade[i].s = v; r.auto = false; } },
     height: { set: function(r, v, i) { r.grade[i].z = v; r.auto = false; } },
     curve: { min: 0, set: function(r, v, i) { r.grade[i].h = v; r.auto = false; } },
@@ -846,6 +905,8 @@
         return;
       }
       f.set(route, v, Number(el.dataset.index));
+      // assumptions only count for the next suggestion
+      if (f.design) { setTimeout(render, 0); return; }
     }
     // after the focus has moved on, so rendering can keep it
     setTimeout(function() { update(route); }, 0);

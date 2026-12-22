@@ -192,6 +192,75 @@ var ROUTE_GEOMETRY = (function() {
   // GRADIENT
   // ===============================
 
+  // Suggested radius per tangent point. o:
+  //   speed      km/h
+  //   friction   share of side friction that may be used
+  //   crossfall, crossfallType   as in the cross-section
+  //   vehicle    m, smallest radius the vehicles can drive
+  //   deviation  m, how far the curve may stay inside its tangent point
+  //
+  // Smallest radius: the larger one of vehicle and v² / (127·(f + q)), q = fall
+  // towards the centre of the curve; on a crown the outer half falls outwards,
+  // so q = −|crossfall|. Wanted: the radius that uses the deviation (up to
+  // MAX_RADIUS), at least the smallest one. Where neighbours need more than
+  // their leg, both keep the smallest radius if possible and share the rest in
+  // proportion; otherwise the leg is divided in proportion to what they need.
+  //
+  // Result per point, null at the ends: { r, min, speed (km/h possible with r),
+  // reason, other }. reason: 'straight' no bend, 'deviation', 'max', 'speed' /
+  // 'vehicle' the smallest radius decides, 'leg' limited by the distance to
+  // point other, 'tight' the same but below the smallest radius, 'reversal'.
+  // Radii are rounded down to 5 m from 100 m on, to 1 m below, tight ones to
+  // 0.1 m. Throws where the crossfall uses up the friction.
+  var MAX_RADIUS = 1000;
+  function suggestRadii(points, o) {
+    var n = points.length, legs = [], list = points.map(function(p, i) {
+      var b = points[i + 1];
+      if (b) legs.push(Math.hypot(b.x - p.x, b.y - p.y));
+      if (!i || !b) return null;
+      var a = points[i - 1], d = wrap(Math.atan2(b.x - p.x, b.y - p.y) - Math.atan2(p.x - a.x, p.y - a.y)), abs = Math.abs(d);
+      var q = o.crossfallType === 'crown' ? -Math.abs(o.crossfall) : o.crossfall * (d < 0 ? -1 : 1), grip = o.friction + q;
+      if (!(grip > 0)) throw new Error('The crossfall is as large as the side friction');
+      var drive = o.speed * o.speed / (127 * grip), min = Math.ceil(Math.max(drive, o.vehicle) - 1e-9);
+      var it = { r: min, min: min, grip: grip, reason: 'straight', other: null, c: 0, t: 0, low: 0, want: 0 };
+      if (abs < EPS_ANGLE) return it;
+      if (Math.PI - abs < EPS_ANGLE) { it.r = 0; it.reason = 'reversal'; return it; }
+      var free = o.deviation / (1 / Math.cos(abs / 2) - 1);
+      it.c = Math.tan(abs / 2);
+      it.reason = Math.min(free, MAX_RADIUS) < min ? (drive >= o.vehicle ? 'speed' : 'vehicle') : free > MAX_RADIUS ? 'max' : 'deviation';
+      it.low = min * it.c;
+      it.want = Math.max(min, Math.min(free, MAX_RADIUS)) * it.c;
+      return it;
+    });
+    function of(i, key) { return list[i] ? list[i][key] : 0; }
+    list.forEach(function(it, i) {
+      if (!it) return;
+      var share = 1, more = 1;
+      [i - 1, i].forEach(function(k) {
+        var low = of(k, 'low') + of(k + 1, 'low'), extra = of(k, 'want') + of(k + 1, 'want') - low;
+        if (low > legs[k]) { share = Math.min(share, legs[k] / low); more = 0; }
+        else if (extra > 0) more = Math.min(more, (legs[k] - low) / extra);
+      });
+      it.t = it.low * share + (it.want - it.low) * more;
+    });
+    // what is still free on both legs, the tightest curves first
+    list.map(function(it, i) { return i; }).filter(function(i) { return list[i] && list[i].c; })
+      .sort(function(a, b) { return list[a].t / list[a].low - list[b].t / list[b].low; })
+      .forEach(function(i) { list[i].t = Math.max(list[i].t, Math.min(list[i].want, legs[i - 1] - of(i - 1, 't'), legs[i] - of(i + 1, 't'))); });
+    return list.map(function(it, i) {
+      if (!it) return null;
+      if (it.c) {
+        var r = it.t / it.c + 1e-9, tight = r < it.min - 1e-6;
+        if (it.t < it.want - 1e-6) {
+          it.reason = tight ? 'tight' : 'leg';
+          it.other = legs[i - 1] - of(i - 1, 't') < legs[i] - of(i + 1, 't') ? i - 1 : i + 1;
+        }
+        it.r = tight ? Math.floor(r * 10) / 10 : Math.max(it.min, r >= 100 ? Math.floor(r / 5) * 5 : Math.floor(r));
+      }
+      return { r: it.r, min: it.min, reason: it.reason, other: it.other, speed: Math.sqrt(127 * it.grip * it.r) };
+    });
+  }
+
   // points: [{ s, z, h }] grade points, h = radius of the vertical curve
   // (ignored at both ends, 0 = no curve). Per point the result has g1 / g2
   // (grades, decimal), t, f (middle ordinate, always ≥ 0), type ('crest',
@@ -330,7 +399,7 @@ var ROUTE_GEOMETRY = (function() {
     });
   }
 
-  return { fitRadii: fitRadii, fitProfile: fitProfile, fitCurves: fitCurves, buildAxis: buildAxis, elementAt: elementAt, pointAt: pointAt, locate: locate,
+  return { fitRadii: fitRadii, suggestRadii: suggestRadii, fitProfile: fitProfile, fitCurves: fitCurves, buildAxis: buildAxis, elementAt: elementAt, pointAt: pointAt, locate: locate,
            buildProfile: buildProfile, gradientAt: gradientAt };
 })();
 
