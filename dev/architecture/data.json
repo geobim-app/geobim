@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "1d90c7a",
+ "commit": "a862e76",
  "commitDate": "2026-12-22",
- "branch": "feat/site-planned-export",
+ "branch": "feat/site-ui",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 12,
+ "unreleased": 13,
  "cesium": "1.147",
  "counts": {
   "scripts": 117,
   "local": 110,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 121,
-  "jsLines": 54724,
+  "jsFiles": 122,
+  "jsLines": 55289,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 42,
@@ -986,7 +986,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 2883,
+   "lines": 3049,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1155,13 +1155,14 @@
   },
   {
    "id": "unreleased",
-   "title": "12 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "13 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Site Analysis: Region mit Planum exportieren",
     "Site Analysis: Grading gegen die Grundstücksgrenze prüfen",
     "Site Analysis: Gelände als DXF",
     "Architekturseite aus dem Repo",
+    "Site Analysis: übersichtlicher bei mehreren Sites",
     "Tiles komprimiert ausgeliefert",
     "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",
     "Geschlossene Höhenlinien werden gezeichnet",

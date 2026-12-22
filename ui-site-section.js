@@ -37,7 +37,8 @@
         </select>
       </div>
 
-      <div class="modern-group">
+      <details class="sa-settings">
+        <summary><i data-lucide="chevron-right"></i><span>Terrain data</span><span id="saSettingsSummary" class="sa-settings-summary">Mapterhorn DGM · 1 m</span></summary>
         <label class="modern-label" for="saSource">Height source</label>
         <select id="saSource" class="modern-select sa-select">
           <option value="mapterhorn" selected>Mapterhorn DGM (bare earth)</option>
@@ -51,7 +52,11 @@
           <option value="5">5 m</option>
           <option value="10">10 m</option>
         </select>
-      </div>
+        <div class="modern-hint">
+          <strong>Mapterhorn DGM</strong> reads open terrain models directly (bare earth, about 1 m in most of Germany,
+          30 m elsewhere), whatever terrain is shown. Heights are orthometric. Sites and layers are saved with a scene (Scenes) and recomputed when it is loaded.
+        </div>
+      </details>
 
       <div id="saProgress" class="sa-progress hidden" role="status" aria-live="polite">
         <div class="sa-progress-bar"><span id="saProgressFill" class="sa-progress-fill"></span></div>
@@ -77,11 +82,6 @@
                 title="Draw a line for an elevation profile: right-click or tap adds points, double right-click or Enter finishes">
           <i data-lucide="route"></i><span>Elevation profile</span>
         </button>
-      </div>
-
-      <div class="modern-hint">
-        <strong>Mapterhorn DGM</strong> reads open terrain models directly (bare earth, about 1 m in most of Germany,
-        30 m elsewhere), whatever terrain is shown. Heights are orthometric. Sites and layers are saved with a scene (Scenes) and recomputed when it is loaded.
       </div>
     `;
   }

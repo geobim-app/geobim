@@ -71,10 +71,21 @@
     profile: null,
     job: null,
     // Hooks for extension modules
-    cardExtras: [],     // site → HTML, rows in the card of an analyzed site
-    siteOptions: [],    // site → HTML, below the head of every card
+    exportItems: [],    // site → { group, buttons, note } for the Export tab (see exportTab)
+    siteOptions: [],    // site → HTML, below the head of an open card
+    siteBadges: [],     // site → { text, alert }, short facts in the head of the card
+    gradingInfo: [],    // site → HTML, below the grading settings
     beforeRender: []    // called before the site list is rendered
   };
+
+  // Site list: one card open at a time, its tab stays when another one opens
+  var openSite = null;
+  var openTab = 'analysis';
+  var renaming = null;
+  var rendering = false;
+  // Rendering replaces the controls. Not while one is being pressed (the click
+  // would be lost) or while the focus moves on after an input (it would be lost)
+  var held = false, changing = false, renderLater = false;
 
   var seq = 0;
   var dataSource = null;
@@ -425,6 +436,7 @@
       }
     }));
     SA.sites.push(site);
+    if (!opts.quiet || !findSite(openSite)) { openSite = site.id; openTab = 'analysis'; }
     if (!opts.quiet) status(site.name + ' added — ' + num(area / 10000, 2) + ' ha. Click "Analyze terrain".', 'ok');
     renderSites();
     requestRender();
@@ -450,6 +462,7 @@
     if (site.grading) { clearGradingEntities(site); site.grading = null; }
     site.entities.forEach(function(e) { ds().entities.remove(e); });
     SA.sites.splice(SA.sites.indexOf(site), 1);
+    if (openSite === site.id) openSite = SA.sites.length === 1 ? SA.sites[0].id : null;
     updateTerrain();
     refreshProfileGrading();
     status(site.name + ' removed', '');
@@ -2364,9 +2377,7 @@
       '<button type="button" class="sa-layer-toggle' + (on ? ' sa-on' : '') + '" data-sa="grading" data-site="' + sid + '" aria-pressed="' + on + '"' +
         ' title="' + (r ? (on ? 'Remove the planum from the terrain' : 'Apply the planum to the terrain') : 'Model a level planum with slopes') + '"' + (busy ? ' disabled' : '') + '>' +
         '<i data-lucide="' + (r ? (on ? 'eye' : 'eye-off') : 'shovel') + '"></i><span>Grading (planum + slopes)</span></button>' +
-      (r ? iconBtn('grading-landxml', site, null, 'file-code', 'Export LandXML surface') +
-           iconBtn('grading-glb', site, null, 'box', 'Export GLB model') +
-           iconBtn('grading-remove', site, null, 'x', 'Remove grading') : '') +
+      (r ? iconBtn('grading-remove', site, null, 'x', 'Remove grading') : '') +
       '</div>';
     if (!gr) return html;
     html += '<div class="sa-grading">' +
@@ -2410,25 +2421,45 @@
     return html + '</div>';
   }
 
-  function siteCard(site) {
-    var g = site.grid, sid = site.id, busy = !!SA.job;
-    var html = '<div class="sa-site" data-site="' + sid + '">' +
-      '<div class="sa-site-head">' +
-        '<span class="sa-site-name">' + esc(site.name) + '</span>' +
-        '<span class="sa-site-meta">' + num(site.area / 10000, 2) + ' ha · ' + num(site.perimeter) + ' m</span>' +
-        iconBtn('site-zoom', site, null, 'crosshair', 'Zoom to ' + esc(site.name)) +
-        iconBtn('site-remove', site, null, 'trash-2', 'Remove ' + esc(site.name), true) +
+  // Head of a card: name, a line of facts, zoom
+  function siteHead(site, open) {
+    var sid = site.id, gr = site.grading, alert = '';
+    var facts = [num(site.area / 10000, 2) + ' ha'];
+    if (!site.grid) facts.push('not analyzed');
+    else if (gr && gr.result) facts.push('planum ' + num(gr.result.t, 2) + ' m' + (gr.applied ? '' : ' (off)'));
+    SA.siteBadges.forEach(function(fn) {
+      var badge = fn(site);
+      if (!badge) return;
+      if (badge.alert) alert += '<span class="sa-site-alert" title="' + esc(badge.text) + '"><i data-lucide="triangle-alert"></i><span class="sa-sr-only">' + esc(badge.text) + '</span></span>';
+      else facts.push(badge.text);
+    });
+    var name = renaming === sid
+      ? '<input type="text" class="modern-input sa-site-rename" maxlength="60" value="' + esc(site.name) + '" data-sa-rename data-site="' + sid + '" aria-label="Site name">'
+      : '<button type="button" class="sa-site-toggle" data-sa="site-open" data-site="' + sid + '" aria-expanded="' + open + '">' +
+          '<i data-lucide="' + (open ? 'chevron-down' : 'chevron-right') + '"></i>' +
+          '<span class="sa-site-title"><span class="sa-site-name">' + esc(site.name) + '</span>' +
+          '<span class="sa-site-meta">' + esc(facts.join(' · ')) + '</span></span>' + alert + '</button>';
+    return '<div class="sa-site-head">' + name +
+      iconBtn('site-zoom', site, null, 'crosshair', 'Zoom to ' + esc(site.name)) +
       '</div>';
-    SA.siteOptions.forEach(function(fn) { html += fn(site); });
-    if (!g) {
-      html += '<button type="button" class="modern-btn modern-btn-primary sa-full" data-sa="site-analyze" data-site="' + sid + '"' +
-        (busy ? ' disabled' : '') + '><i data-lucide="scan-search"></i><span>Analyze terrain</span></button>';
-      return html + '</div>';
-    }
-    var st = g.stats;
-    html += '<dl class="sa-stats">' +
+  }
+
+  function siteTabs(site) {
+    var active = { analysis: LAYER_NAMES.some(function(n) { return site.layers[n] && site.layers[n].show; }),
+                   grading: !!(site.grading && site.grading.applied && site.grading.result) };
+    return '<div class="sa-tabs" role="group" aria-label="Site sections">' +
+      [['analysis', 'Analysis'], ['grading', 'Grading'], ['export', 'Export']].map(function(t) {
+        return '<button type="button" class="sa-tab' + (openTab === t[0] ? ' sa-on' : '') + '" data-sa="site-tab" data-site="' + site.id + '" data-layer="' + t[0] +
+          '" aria-pressed="' + (openTab === t[0]) + '">' + t[1] + (active[t[0]] ? '<span class="sa-tab-dot" title="Shown on the map"></span>' : '') + '</button>';
+      }).join('') + '</div>';
+  }
+
+  function analysisTab(site) {
+    var g = site.grid, sid = site.id, st = g.stats;
+    var html = '<dl class="sa-stats">' +
       '<dt>Height</dt><dd>' + num(st.min, 1) + ' / ' + num(st.median, 1) + ' / ' + num(st.max, 1) + ' m <small>min / median / max</small></dd>' +
       '<dt>Slope</dt><dd>⌀ ' + num(st.meanSlope, 1) + '° · ' + num(st.steepShare * 100) + ' % steeper than ' + STEEP_DEG + '°</dd>' +
+      '<dt>Outline</dt><dd>' + num(site.perimeter) + ' m</dd>' +
       '<dt>Grid</dt><dd>' + num(g.cell, g.cell % 1 ? 1 : 0) + ' m · ' + num(st.cells) + ' cells</dd>' +
       '<dt>Source</dt><dd>' + esc(g.source) + (g.pixelM ? ' · data ≈ ' + num(g.pixelM, g.pixelM < 10 ? 1 : 0) + ' m' : '') + '</dd>' +
       '<dt>Datum</dt><dd>' + esc(g.datum) + '</dd>' +
@@ -2460,32 +2491,128 @@
       else html += cutFillBlock(site);
     });
 
-    html += gradingBlock(site);
-
-    var surfaceModel = isSurfaceModel(g), pts = surfaceModel ? 0 : terrainMeshCount(g);
-    html += '<button type="button" class="modern-btn modern-btn-small sa-full" data-sa="terrain-landxml" data-site="' + sid + '"' +
-      (busy || surfaceModel ? ' disabled' : '') + ' title="' +
-      (surfaceModel ? 'Google 3D Tiles are a surface model with buildings and trees — analyze with Mapterhorn to export a DGM'
-                    : 'Existing terrain of the area as a LandXML TIN (' + num(pts) + ' points), e.g. for Civil 3D') +
-      '"><i data-lucide="file-code"></i><span>Export terrain (LandXML)</span></button>';
-    if (pts > LANDXML_LARGE) html += '<div class="sa-warn"><i data-lucide="info"></i>LandXML terrain: ' + num(pts) + ' points, about ' +
-      num(pts * 130 / 1e6) + ' MB — a coarser grid keeps the file smaller</div>';   // ≈ 130 bytes per point incl. faces
-
-    SA.cardExtras.forEach(function(fn) { html += fn(site); });
-
-    html += '<button type="button" class="modern-btn modern-btn-small sa-full" data-sa="site-analyze" data-site="' + sid + '"' + (busy ? ' disabled' : '') +
+    return html + '<button type="button" class="modern-btn modern-btn-small sa-full" data-sa="site-analyze" data-site="' + sid + '"' + (SA.job ? ' disabled' : '') +
       ' title="Sample again with the current source and resolution"><i data-lucide="refresh-cw"></i><span>Re-sample</span></button>';
-    return html + '</div>';
+  }
+
+  function gradingTab(site) {
+    var html = gradingBlock(site);
+    SA.gradingInfo.forEach(function(fn) { html += fn(site); });
+    return html;
+  }
+
+  function exportBtn(action, site, icon, label, title, disabled) {
+    return '<button type="button" class="modern-btn modern-btn-small" data-sa="' + action + '" data-site="' + site.id + '"' + (disabled ? ' disabled' : '') +
+      ' title="' + title + '"><i data-lucide="' + icon + '"></i><span>' + label + '</span></button>';
+  }
+
+  // Surfaces by content; extension modules add their formats (SA.exportItems)
+  function exportTab(site) {
+    var g = site.grid, busy = !!SA.job, surfaceModel = isSurfaceModel(g), pts = surfaceModel ? 0 : terrainMeshCount(g);
+    var groups = [
+      { key: 'existing', title: 'Existing terrain', buttons: '', notes: '' },
+      { key: 'planned', title: 'Terrain with planum', buttons: '', notes: '' },
+      { key: 'grading', title: 'Planum and slopes only', buttons: '', notes: '' },
+      { key: 'options', title: '', buttons: '', notes: '' }
+    ];
+    function add(item) {
+      if (!item) return;
+      var grp = groups.find(function(x) { return x.key === item.group; });
+      grp.buttons += item.buttons || '';
+      grp.notes += item.note || '';
+    }
+    add({ group: 'existing',
+      buttons: exportBtn('terrain-landxml', site, 'file-code', 'LandXML',
+        surfaceModel ? 'Google 3D Tiles are a surface model with buildings and trees — analyze with Mapterhorn to export a DGM'
+                     : 'Existing terrain of the area as a LandXML TIN (' + num(pts) + ' points), e.g. for Civil 3D', busy || surfaceModel),
+      note: pts > LANDXML_LARGE ? '<div class="sa-warn"><i data-lucide="info"></i>LandXML: ' + num(pts) + ' points, about ' +
+        num(pts * 130 / 1e6) + ' MB — a coarser grid keeps the file smaller</div>' : '' });   // ≈ 130 bytes per point incl. faces
+    if (site.grading && site.grading.result) {
+      add({ group: 'grading', buttons: exportBtn('grading-landxml', site, 'file-code', 'LandXML', 'Graded and existing surface of the changed area as LandXML', busy) +
+        exportBtn('grading-glb', site, 'box', 'GLB', 'Graded surface as a coloured 3D model (GLB)', busy) });
+    }
+    SA.exportItems.forEach(function(fn) { add(fn(site)); });
+    return groups.map(function(x) {
+      if (!x.buttons && !x.notes) return '';
+      return '<div class="sa-export-group">' + (x.title ? '<div class="sa-export-title">' + x.title + '</div>' : '') +
+        (x.buttons ? '<div class="sa-btn-row">' + x.buttons + '</div>' : '') + x.notes + '</div>';
+    }).join('') + '<div class="sa-note">Contours, rasters and volumes export from their row under Analysis.</div>';
+  }
+
+  function siteCard(site) {
+    var open = openSite === site.id, sid = site.id;
+    var html = '<div class="sa-site' + (open ? ' sa-open' : '') + '" data-site="' + sid + '">' + siteHead(site, open);
+    if (!open) return html + '</div>';
+    html += '<div class="sa-site-body"><div class="sa-site-options">';
+    SA.siteOptions.forEach(function(fn) { html += fn(site); });
+    html += '<span class="sa-site-actions">' + iconBtn('site-rename', site, null, 'pencil', 'Rename ' + esc(site.name)) +
+      iconBtn('site-remove', site, null, 'trash-2', 'Remove ' + esc(site.name), true) + '</span></div>';
+    if (!site.grid) {
+      html += '<button type="button" class="modern-btn modern-btn-primary sa-full" data-sa="site-analyze" data-site="' + sid + '"' +
+        (SA.job ? ' disabled' : '') + '><i data-lucide="scan-search"></i><span>Analyze terrain</span></button>';
+    } else {
+      html += siteTabs(site) + (openTab === 'grading' ? gradingTab(site) : openTab === 'export' ? exportTab(site) : analysisTab(site));
+    }
+    return html + '</div></div>';
+  }
+
+  function finishRename(input, keep) {
+    var site = findSite(renaming);
+    renaming = null;
+    var name = input.value.trim();
+    if (keep && site && name && name !== site.name) {
+      site.name = name.slice(0, 60);
+      site.entities[1].label.text = site.name;
+      requestRender();
+    }
+    renderSites();
+  }
+
+  // The open site has a wider outline on the map, as soon as there are several
+  function styleOutlines() {
+    SA.sites.forEach(function(s) {
+      var w = SA.sites.length > 1 && s.id === openSite ? 6 : 3;
+      if (s._outlineW === w) return;
+      s._outlineW = w;
+      s.entities[0].polyline.width = w;
+    });
+  }
+
+  function renderSettingsSummary() {
+    var el = byId('saSettingsSummary');
+    if (el) el.textContent = (SA.settings.source === 'active' ? 'Active terrain' : 'Mapterhorn DGM') + ' · ' + num(SA.settings.cell, SA.settings.cell % 1 ? 1 : 0) + ' m';
+  }
+
+  // Selector of the focused control, to focus it again after rendering
+  function focusKey(list) {
+    var a = document.activeElement;
+    if (!a || !list.contains(a) || a.matches('[data-sa-rename]')) return null;
+    if (a.id) return '#' + a.id;
+    var keys = Array.from(a.attributes).filter(function(t) { return t.name.indexOf('data-') === 0; });
+    return keys.length ? a.tagName + keys.map(function(t) { return '[' + t.name + '="' + CSS.escape(t.value) + '"]'; }).join('') : null;
   }
 
   function renderSites() {
+    if (held || changing) { renderLater = true; return; }
+    renderLater = false;
     SA.beforeRender.forEach(function(fn) { fn(); });
+    styleOutlines();
+    renderSettingsSummary();
     var list = byId('saSiteList');
     if (!list) return;
     if (!SA.sites.length) {
       list.innerHTML = '<div class="sa-empty">No site yet — draw a polygon or rectangle, or take a clipping polygon.</div>';
     } else {
+      // A computation can finish while a name is being typed
+      var typing = list.querySelector('[data-sa-rename]'), text = typing && renaming !== null ? typing.value : null;
+      var key = focusKey(list);
+      rendering = true;    // removing the name field takes its focus, that is no end of typing
       list.innerHTML = SA.sites.map(siteCard).join('');
+      rendering = false;
+      var field = text !== null && list.querySelector('[data-sa-rename]');
+      if (field) { field.value = text; field.focus(); }
+      var again = key && list.querySelector(key);
+      if (again) again.focus({ preventScroll: true });
     }
     document.querySelectorAll('[data-sa="draw-polygon"], [data-sa="draw-rectangle"], [data-sa="draw-line"]').forEach(function(b) {
       b.disabled = !!SA.job;
@@ -2550,6 +2677,22 @@
       case 'grading-mapterhorn':
         if (window.LayerManager && LayerManager.switchTerrain) LayerManager.switchTerrain('mapterhorn');
         break;
+      case 'site-open':
+        if (!site) break;
+        openSite = openSite === site.id ? null : site.id;
+        renderSites();
+        var head = document.querySelector('.sa-site[data-site="' + site.id + '"] .sa-site-head');
+        if (head) head.scrollIntoView({ block: 'nearest' });   // a card above may have closed
+        requestRender();
+        break;
+      case 'site-tab': openTab = b.dataset.layer; renderSites(); break;
+      case 'site-rename':
+        if (!site) break;
+        renaming = site.id;
+        renderSites();
+        var field = document.querySelector('[data-sa-rename]');
+        if (field) { field.focus(); field.select(); }
+        break;
       case 'site-zoom': if (site) zoomToSite(site); break;
       case 'site-remove': if (site) removeSite(site); break;
       case 'layer': if (site) toggleLayer(site, name); break;
@@ -2575,8 +2718,8 @@
 
   function onInput(e) {
     var t = e.target;
-    if (t.id === 'saSource') { SA.settings.source = t.value; return; }
-    if (t.id === 'saCell') { SA.settings.cell = Number(t.value); return; }
+    if (t.id === 'saSource') { SA.settings.source = t.value; renderSettingsSummary(); return; }
+    if (t.id === 'saCell') { SA.settings.cell = Number(t.value); renderSettingsSummary(); return; }
     if (t.id === 'saClipSelect') {
       if (e.type !== 'change' || t.value === '') return;
       var poly = BimViewer.clipping.polygons[Number(t.value)];
@@ -2650,8 +2793,31 @@
   function init() {
     document.addEventListener('click', onClick);
     document.addEventListener('input', onInput);
-    document.addEventListener('change', onInput);
+    document.addEventListener('change', function(e) {
+      if (!e.target.dataset || !e.target.dataset.saInput) { onInput(e); return; }
+      changing = true;
+      setTimeout(function() { changing = false; if (renderLater) renderSites(); }, 0);
+      onInput(e);
+    });
+    document.addEventListener('pointerdown', function(e) { held = !!(e.target.closest && e.target.closest('#saSiteList button, #saSiteList tr')); }, true);
+    ['pointerup', 'pointercancel', 'blur'].forEach(function(type) {
+      window.addEventListener(type, function(e) {
+        if (!held || (type === 'blur' && e.target !== window)) return;
+        held = false;
+        if (renderLater) setTimeout(renderSites, 0);
+      }, true);
+    });
     document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', function(e) {
+      if (!e.target.matches || !e.target.matches('[data-sa-rename]') || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+      var id = e.target.dataset.site;
+      finishRename(e.target, e.key === 'Enter');
+      var toggle = document.querySelector('[data-sa="site-open"][data-site="' + id + '"]');
+      if (toggle) toggle.focus();
+    });
+    document.addEventListener('focusout', function(e) {
+      if (!rendering && renaming !== null && e.target.matches && e.target.matches('[data-sa-rename]')) finishRename(e.target, true);
+    });
     document.addEventListener('focusin', function(e) { if (e.target.id === 'saClipSelect') refreshClipOptions(); });
     document.addEventListener('pointerdown', function(e) { lastPointer = e.pointerType || 'mouse'; }, true);
 
@@ -2874,8 +3040,8 @@
   SA.exportKit = { utmProjector: utmProjector, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
                    fileBase: fileBase, download: download, status: status, num: num,
                    CUT_EPS: CUT_EPS, gradingUnit: gradingUnit, rasterCanvas: rasterCanvas, ds: ds, rgb: rgb, cssVar: cssVar,
-                   cesiumColor: cesiumColor, iconBtn: iconBtn, flyToLocal: flyToLocal,
-                   gradingItems: gradingItems, contourInterval: contourInterval, xmlEsc: xmlEsc };
+                   cesiumColor: cesiumColor, iconBtn: iconBtn, exportBtn: exportBtn, flyToLocal: flyToLocal,
+                   gradingItems: gradingItems, contourInterval: contourInterval, xmlEsc: xmlEsc, esc: esc };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

@@ -22,14 +22,14 @@
 // handles, classes or object dictionaries. R12 has no $INSUNITS and no field
 // for a CRS, so both are written as text in the drawing.
 //
-// Load AFTER site-analysis.js: uses its SA.exportKit and SA.cardExtras.
+// Load AFTER site-analysis.js: uses its SA.exportKit and SA.exportItems.
 // ===============================
 'use strict';
 
 (function() {
 
   var SA = window.BimViewer && BimViewer.siteAnalysis;
-  if (!SA || !SA.exportKit || !SA.cardExtras) {
+  if (!SA || !SA.exportKit || !SA.exportItems) {
     console.warn('site-analysis-dxf.js: site-analysis.js missing — no DXF export');
     return;
   }
@@ -275,17 +275,19 @@
       ', ' + kit.num(blob.size / 1e6, 1) + ' MB, EPSG:' + r.epsg, 'ok');
   }
 
-  // ---- UI: row in the site card ----
+  // ---- UI: Export tab of the site card ----
 
-  SA.cardExtras.push(function(site) {
-    var surface = kit.isSurfaceModel(site.grid), off = surface || !!SA.job;
-    return '<button type="button" class="modern-btn modern-btn-small sa-full" data-sa="terrain-dxf" data-site="' + site.id + '"' +
-      (off ? ' disabled' : '') + ' title="' +
-      (surface ? 'Google 3D Tiles are a surface model with buildings and trees — analyze with Mapterhorn to export a DGM'
-               : 'Contours with heights, site outline and terrain surface on separate layers, UTM in metres, e.g. for AutoCAD') +
-      '"><i data-lucide="drafting-compass"></i><span>Export terrain (DXF)</span></button>' +
-      '<label class="sa-check"><input type="checkbox" data-sa-dxf-tin' + (SA.settings.dxfTin ? ' checked' : '') + (off ? ' disabled' : '') +
-      '> DXF with terrain surface (3D faces)</label>';
+  SA.exportItems.push(function(site) {
+    var surface = kit.isSurfaceModel(site.grid);
+    return { group: 'existing', buttons: kit.exportBtn('terrain-dxf', site, 'drafting-compass', 'DXF',
+      surface ? 'Google 3D Tiles are a surface model with buildings and trees — analyze with Mapterhorn to export a DGM'
+              : 'Contours with heights, site outline and terrain surface on separate layers, UTM in metres, e.g. for AutoCAD', surface || !!SA.job) };
+  });
+
+  SA.exportItems.push(function(site) {
+    var off = kit.isSurfaceModel(site.grid) || !!SA.job;
+    return { group: 'options', note: '<label class="sa-check"><input type="checkbox" data-sa-dxf-tin' + (SA.settings.dxfTin ? ' checked' : '') + (off ? ' disabled' : '') +
+      '> DXF with terrain surface (3D faces)</label>' };
   });
 
   document.addEventListener('click', function(e) {

@@ -139,20 +139,104 @@
   font-size: 11px;
 }
 
-/* ---- Site card ---- */
+/* ---- Terrain data (source, resolution) ---- */
+
+.sa-settings {
+  margin-bottom: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.sa-settings summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 28px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.sa-settings summary::-webkit-details-marker { display: none; }
+
+.sa-settings summary svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.15s ease;
+}
+
+.sa-settings[open] summary { margin-bottom: var(--space-sm); }
+.sa-settings[open] summary svg { transform: rotate(90deg); }
+
+.sa-settings-summary {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: right;
+}
+
+/* Dark scrollbar for the panel; the list is often longer than it */
+.panels-panel-body:has(#saSiteList) { scrollbar-color: var(--border-default) transparent; }
+
+/* ---- Site list: one line per site, one card open ---- */
 
 .sa-site {
-  margin-bottom: var(--space-md);
-  padding: var(--space-sm) var(--space-md) var(--space-md);
+  margin-bottom: var(--space-xs);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--input-bg);
 }
 
+.sa-site.sa-open {
+  margin-bottom: var(--space-sm);
+  border-color: rgba(var(--brand-teal-rgb), 0.5);
+}
+
 .sa-site-head {
   display: flex;
   align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-xs);
+}
+
+.sa-site-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: var(--space-sm);
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sa-site-toggle:hover { background: var(--input-bg); }
+
+.sa-site-toggle > svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.sa-site-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sa-site-name,
+.sa-site-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sa-site-name {
@@ -162,10 +246,91 @@
 }
 
 .sa-site-meta {
-  flex: 1;
   color: var(--text-muted);
   font-size: 11px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
+}
+
+.sa-site-options {
+  display: flex;
+  align-items: center;
+}
+
+.sa-site-actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+
+.sa-site-alert {
+  flex-shrink: 0;
+  color: var(--error);
+  line-height: 0;
+}
+
+.sa-site-alert svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sa-site-rename {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 13px;
+}
+
+.sa-site-body { padding: 0 var(--space-md) var(--space-md); }
+
+.sa-tabs {
+  display: flex;
+  gap: 2px;
+  margin: var(--space-xs) 0 var(--space-sm);
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--input-bg);
+}
+
+.sa-tab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 30px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sa-tab:hover { color: var(--text-primary); }
+
+.sa-tab.sa-on {
+  background: rgba(var(--brand-teal-rgb), 0.18);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.sa-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-teal);
+}
+
+.sa-export-group { margin-bottom: var(--space-md); }
+.sa-export-group .sa-btn-row { margin-bottom: 0; }
+
+.sa-export-title {
+  margin-bottom: var(--space-xs);
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
 .sa-icon-btn {
@@ -357,7 +522,11 @@
   margin-bottom: var(--space-xs);
 }
 
-.sa-field-row .modern-label-small { margin: 0; }
+.sa-field-row .modern-label-small {
+  flex: 0 0 auto;
+  min-width: 56px;
+  margin: 0;
+}
 
 .sa-cf-sum {
   display: flex;
@@ -425,8 +594,8 @@
 }
 
 .sa-input-tiny {
-  width: 56px;
-  padding: var(--space-xs) var(--space-sm);
+  width: 48px;
+  padding: var(--space-xs);
   font-size: 12px;
 }
 
@@ -670,6 +839,9 @@
 /* ---- Focus, touch, motion ---- */
 
 .sa-layer-toggle:focus-visible,
+.sa-site-toggle:focus-visible,
+.sa-tab:focus-visible,
+.sa-settings summary:focus-visible,
 .sa-draw-bar .modern-btn:focus-visible,
 .sa-profile-panel button:focus-visible,
 .sa-profile-panel select:focus-visible {
@@ -679,6 +851,11 @@
 
 @media (pointer: coarse), (max-width: 768px) {
   .sa-layer-toggle,
+  .sa-site-toggle,
+  .sa-site-rename,
+  .sa-tab,
+  .sa-settings summary,
+  .sa-export-group .modern-btn,
   .sa-icon-btn,
   .sa-check,
   .sa-btn-row .modern-btn,
@@ -702,5 +879,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sa-progress-fill,
   .sa-layer-toggle,
+  .sa-tab,
+  .sa-settings summary svg,
   .sa-profile-panel { transition: none; }
 }
