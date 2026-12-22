@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "abe3217",
- "commitDate": "2026-12-19",
- "branch": "fix/closed-contours",
+ "commit": "f010949",
+ "commitDate": "2026-12-22",
+ "branch": "feat/site-dxf-export",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 9,
+ "unreleased": 10,
  "cesium": "1.147",
  "counts": {
-  "scripts": 114,
-  "local": 107,
+  "scripts": 115,
+  "local": 108,
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 119,
-  "jsLines": 54143,
+  "jsLines": 54150,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 42,
@@ -170,9 +170,9 @@
    "id": 8,
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
-   "count": 10,
+   "count": 11,
    "from": 66,
-   "to": 75,
+   "to": 76,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -180,6 +180,7 @@
     "ui-clipping-extension.js",
     "clipping-pit.js",
     "site-analysis.js",
+    "site-analysis-dxf.js",
     "ui-z-offset-extension.js",
     "clipping-planes.js",
     "alignment-section.js",
@@ -191,8 +192,8 @@
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
    "count": 17,
-   "from": 76,
-   "to": 92,
+   "from": 77,
+   "to": 93,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -218,8 +219,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 93,
-   "to": 99,
+   "from": 94,
+   "to": 100,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -235,8 +236,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 100,
-   "to": 102,
+   "from": 101,
+   "to": 103,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -248,8 +249,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 103,
-   "to": 111,
+   "from": 104,
+   "to": 112,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -267,8 +268,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 3,
-   "from": 112,
-   "to": 114,
+   "from": 113,
+   "to": 115,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -704,6 +705,12 @@
    "group": 8
   },
   {
+   "file": "site-analysis-dxf.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
    "file": "ui-z-offset-extension.js",
    "local": true,
    "v": true,
@@ -965,7 +972,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 2841,
+   "lines": 2848,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1095,7 +1102,7 @@
  "findings": [
   {
    "id": "module-reference",
-   "title": "32 von 107 lokalen Skripten fehlen in der Module Reference",
+   "title": "32 von 108 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1134,9 +1141,10 @@
   },
   {
    "id": "unreleased",
-   "title": "9 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "10 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Site Analysis: Gelände als DXF",
     "Architekturseite aus dem Repo",
     "Tiles komprimiert ausgeliefert",
     "Deployment: neue Arbeit auf staging mergen statt staging neu setzen",

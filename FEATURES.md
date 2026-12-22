@@ -127,6 +127,7 @@
 | Height source | **Mapterhorn DGM** (default): source tiles read directly at native resolution, orthometric, bare earth (≈ 1 m DGM in most of Germany, 30 m Copernicus elsewhere), independent of the terrain shown, no ion token. **Active terrain / Google 3D Tiles**: `sampleTerrainMostDetailed` / `sampleHeightMostDetailed` (loaded assets excluded), minus the geoid (GCG2016 / EGM2008) at the site centre. Shows the real data resolution and warns when the grid is finer. | `site-analysis.js`, `mapterhorn-terrain.js` (`sampleOrtho`, `dataZoomAt`) |
 | Height grid | 0.5–10 m cells, at most 250 000 per site (coarsened automatically with a note), sampled in blocks with progress and Cancel. Statistics: min / median / max height, mean slope, share steeper than 15°. | `site-analysis.js` |
 | Terrain export (LandXML) | The sampled existing terrain of the site (area plus one grid cell) as a LandXML 1.2 TIN, e.g. as existing ground in Civil 3D: UTM/ETRS89 with EPSG, orthometric heights, source and attribution in the surface description. Not offered for Google 3D Tiles (surface model with buildings and trees). Note in the card above 100 000 points (≈ 130 bytes per point, at most ≈ 32 MB at 250 000 cells). | `site-analysis.js` |
+| Terrain export (DXF) | The existing terrain for plain AutoCAD, one DXF R12 file with layers: site outline, minor and major contours as polylines at their elevation (interval as set in the card), heights as text, terrain surface as 3DFACE, and a text block with EPSG, height datum, units and source. UTM/ETRS89 in metres. The surface can be switched off; it is thinned to the resolution of the source data and to about 50 000 triangles. Not offered for Google 3D Tiles. | `site-analysis-dxf.js` |
 | Contours | Marching squares on the grid, interval auto or 0.25–100 m, every 5th line bold and labelled, cut at the site boundary, ground polylines on terrain and 3D Tiles. Export GeoJSON (height as Z). | `site-analysis.js` |
 | Slope / Aspect | Horn method; slope in 8 classes (0–2 … > 45°), aspect in 8 directions + flat (< 2°) with an aspect rose. Canvas rasters on ground rectangles with opacity and legend. Export PNG with legend. | `site-analysis.js`, `site-analysis-styles.css` |
 | Cut & fill | Balanced grade level (cut = fill, bisection) or a fixed level; cut red, fill blue by depth; volumes, swell factor, connected regions with area and volume (click flies there). Export CSV (`;`, decimal comma) and PNG. | `site-analysis.js` |
@@ -528,6 +529,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `comments.js` | Point and area annotations with Firestore CRUD |
 | `measurement.js` | Distance, area, height, vertical distance, coordinate tools |
 | `site-analysis.js` | Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports |
+| `site-analysis-dxf.js` | DXF export of a site: outline, contours, heights, terrain surface |
 | `clipping.js` | Polygon and rectangle clipping masks |
 | `pointcloud.js` | Point cloud detection, EDL, color modes, rendering presets |
 | `z-offset.js` | Per-asset vertical offset system |
