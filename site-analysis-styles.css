@@ -30,6 +30,9 @@
   --sa-cut: #d7301f;
   --sa-fill: #2b8cbe;
   --sa-grade: #f0f0f0;
+  /* Plot boundary and grading outside of it */
+  --sa-plot: #e879f9;
+  --sa-overrun: #ff1f6b;
   /* Grading: planum in the GLB export */
   --sa-planum: #b9b2a3;
   /* Contours */
@@ -450,6 +453,30 @@
 }
 
 .sa-check input { accent-color: var(--brand-teal); }
+
+/* ---- Plot boundary check ---- */
+
+.sa-plot-ok,
+.sa-plot-over {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.sa-plot-over { color: var(--error); }
+
+.sa-plot-ok svg,
+.sa-plot-over svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+}
+
+.sa-plot-ok svg { color: var(--brand-teal); }
 
 /* ---- Drawing bar ---- */
 
