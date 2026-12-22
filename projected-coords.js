@@ -65,7 +65,10 @@ var GEOBIM_PROJ = (function() {
       gridPromises[key] = (async function() {
         await loadProj4();
         if (typeof GeoTIFF === 'undefined') await loadScript(GEOTIFF_URL);
-        var tiff = await GeoTIFF.fromUrl(GRIDS[key]);
+        // whole file at once: fromUrl needs range requests beyond 64 kB
+        var res = await fetch(GRIDS[key]);
+        if (!res.ok) throw new Error('Failed to load ' + GRIDS[key]);
+        var tiff = await GeoTIFF.fromArrayBuffer(await res.arrayBuffer());
         await proj4.nadgrid(key, tiff).ready;
       })();
       gridPromises[key].catch(function() { gridPromises[key] = null; });

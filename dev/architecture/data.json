@@ -1,6 +1,6 @@
 {
  "generated": "2026-12-22",
- "commit": "2e4ce78",
+ "commit": "a81c884",
  "commitDate": "2026-12-22",
  "branch": "feat/site-rd-export",
  "dirty": true,
@@ -13,8 +13,8 @@
   "local": 111,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 122,
-  "jsLines": 55370,
+  "jsFiles": 123,
+  "jsLines": 55477,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 42,
@@ -1042,7 +1042,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.315,
+ "largestShare": 0.314,
  "rules": [
   {
    "n": 1,
