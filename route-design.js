@@ -84,10 +84,12 @@
   // ===============================
 
   async function addRoute(deg) {
+    var run = loads;
     try {
       var mid = deg[Math.floor(deg.length / 2)];
       var nl = !!(SA.inNetherlands && SA.inNetherlands(mid[0], mid[1]));
       var crs = await GEOBIM_PROJ.systemAt(mid[1], mid[0], nl);
+      if (run !== loads) return null;
       if (!crs) throw new Error('No projected coordinates here');
       var pts = deg.map(function(d) { var p = crs.forward(d[0], d[1]); return { x: p[0], y: p[1], r: 0, h: d[2] }; });
       var radii = GEO.fitRadii(pts, START_RADIUS);
@@ -98,7 +100,8 @@
         section: EARTH.defaults(), bulking: 1,
         design: Object.assign({}, START_DESIGN), suggested: null,
         source: nl && SA.heightSources.ahn ? 'ahn' : SA.settings.source,
-        band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: []
+        band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: [],
+        show3d: true      // in the terrain, see route-terrain.js
       };
       RD.routes.push(route);
       openRoute = route.id;
@@ -122,6 +125,92 @@
     render();
     drawMarkers();
     requestRender();
+  }
+
+  // ===============================
+  // STATE (scenes: route-scenes.js)
+  // Routes as plain JSON. Terrain heights are not stored: a restore samples
+  // them again. Points are kept in projected coordinates, unrounded, as curves
+  // may fill the room between two points exactly.
+  // ===============================
+
+  var STATE_VERSION = 1, MAX_POINTS = 1000, MAX_ROUTES = 100;
+  var loads = 0;                 // a newer load or clear stops an older one
+
+  function exportState() {
+    if (!RD.routes.length) return null;
+    return { version: STATE_VERSION, routes: RD.routes.map(function(r) {
+      var mid = r.points[Math.floor(r.points.length / 2)], at = r.crs.inverse(mid.x, mid.y);
+      var out = {
+        name: r.name, epsg: r.crs.epsg, lon: at[0], lat: at[1],
+        points: r.points.map(function(p) { return { x: p.x, y: p.y, r: p.r, h: p.h }; }),
+        grade: r.grade.map(function(g) { return { s: g.s, z: g.z, h: g.h || 0 }; }),
+        auto: r.auto, maxGrade: r.maxGrade, section: Object.assign({}, r.section), bulking: r.bulking,
+        design: Object.assign({}, r.design), source: r.source, show3d: r.show3d
+      };
+      if (r.result) out.summary = { lengthM: Math.round(r.axis.length * 100) / 100, cutM3: Math.round(r.result.cut), fillM3: Math.round(r.result.fill), source: r.terrain.source, datum: r.terrain.datum };
+      return out;
+    }) };
+  }
+
+  function clearAll() {
+    loads++;
+    stopDraw();
+    RD.routes.slice().forEach(removeRoute);
+  }
+
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+
+  // Takes over the known numbers of from that are allowed (FIELDS)
+  function takeNumbers(to, from, names, scale) {
+    names.forEach(function(k) {
+      var v = from && from[k], f = FIELDS[k], u = scale && scale[k] || 1;
+      if (isNum(v) && !(v * u < f.min) && !(v * u > f.max)) to[k] = v;
+    });
+  }
+
+  // One route of a stored state, throws where it cannot be used
+  async function readRoute(st) {
+    function list(l, keys) { return Array.isArray(l) && l.length >= 2 && l.length <= MAX_POINTS && l.every(function(p) { return p && keys.every(function(k) { return isNum(p[k]); }); }); }
+    if (!st || !list(st.points, ['x', 'y', 'r']) || !isNum(st.lon) || !isNum(st.lat)) throw new Error('incomplete data');
+    var crs = await GEOBIM_PROJ.systemAt(st.lat, st.lon, st.epsg === 28992);
+    if (!crs || crs.epsg !== st.epsg) throw new Error('unknown coordinate system');
+    var section = EARTH.defaults(), design = Object.assign({}, START_DESIGN), nums = {};
+    takeNumbers(section, st.section, ['left', 'right', 'crossfall', 'pavement', 'slopeCut', 'slopeFill'], { crossfall: 100 });
+    if (st.section && st.section.crossfallType === 'oneway') section.crossfallType = 'oneway';
+    takeNumbers(design, st.design, Object.keys(START_DESIGN));
+    takeNumbers(nums, st, ['maxGrade', 'bulking'], { maxGrade: 100 });
+    var graded = st.auto === false && list(st.grade, ['s', 'z', 'h']);
+    return {
+      id: ++seq, name: String(st.name || 'Route ' + seq).slice(0, 80), crs: crs,
+      points: st.points.map(function(p) { return { x: p.x, y: p.y, r: p.r, h: isNum(p.h) ? p.h : 0 }; }), axis: null,
+      grade: graded ? st.grade.map(function(g) { return { s: g.s, z: g.z, h: g.h }; }) : [], auto: !graded,
+      maxGrade: nums.maxGrade || START_GRADE, profile: null, section: section, bulking: nums.bulking || 1,
+      design: design, suggested: null,
+      source: st.source === 'active' || SA.heightSources[st.source] ? st.source : 'mapterhorn',
+      band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: [], show3d: st.show3d !== false
+    };
+  }
+
+  // Replaces all routes. Resolves a list of problems
+  async function importState(state) {
+    clearAll();
+    var run = loads, problems = [], list = state && Array.isArray(state.routes) ? state.routes.slice(0, MAX_ROUTES) : [];
+    for (var i = 0; i < list.length; i++) {
+      var name = '"' + String(list[i] && list[i].name || i + 1) + '"', route;
+      try {
+        route = await readRoute(list[i]);
+      } catch (e) {
+        problems.push('Route ' + name + ' could not be restored: ' + e.message);
+        continue;
+      }
+      if (run !== loads) return [];
+      RD.routes.push(route);
+      await update(route);
+      if (run !== loads) return [];
+      if (route.error) problems.push('Route ' + name + ': ' + route.error);
+    }
+    return problems;
   }
 
   // ===============================
@@ -301,6 +390,7 @@
   function drawAxis(route) {
     route.entities.forEach(function(e) { ds().entities.remove(e); });
     route.entities = [];
+    route.flat = [];             // edges, hidden where route-terrain.js shows the road
     if (route.axis && route.axis.ok) {
       addLine(route, axisLine(route), 4, color('--brand-teal', '#2ECFB0'));
     } else {
@@ -313,6 +403,7 @@
       addLine(route, sliceLine(route, function() { return s.right; }), 2, Cesium.Color.WHITE);
       addLine(route, sliceLine(route, function(sl) { return sl.qLeft; }), 2, limit);
       addLine(route, sliceLine(route, function(sl) { return sl.qRight; }), 2, limit);
+      route.flat = route.entities.slice(1, 3);
     }
     drawMarkers();
     requestRender();
@@ -772,10 +863,11 @@
     var html = '<div class="sa-site' + (open ? ' sa-open' : '') + '"><div class="sa-site-head">' +
       '<button type="button" class="sa-site-toggle" data-route="open" data-id="' + route.id + '" aria-expanded="' + open + '"><i data-lucide="chevron-' + (open ? 'down' : 'right') + '"></i>' +
       '<span class="sa-site-title"><span class="sa-site-name">' + esc(route.name) + '</span><span class="sa-site-meta">' + meta + '</span></span></button>' +
-      '<span class="sa-site-actions"><button type="button" class="modern-icon-btn sa-icon-btn" data-route="zoom" data-id="' + route.id + '" title="Zoom to ' + esc(route.name) + '" aria-label="Zoom to ' + esc(route.name) + '"><i data-lucide="locate-fixed"></i></button>' +
+      '<span class="sa-site-actions"><button type="button" class="modern-icon-btn sa-icon-btn rd-show3d' + (route.show3d ? ' rd-on' : '') + '" data-route="show3d" data-id="' + route.id + '" aria-pressed="' + route.show3d + '" title="Show ' + esc(route.name) + ' in the terrain" aria-label="Show ' + esc(route.name) + ' in the terrain"><i data-lucide="mountain"></i></button>' +
+      '<button type="button" class="modern-icon-btn sa-icon-btn" data-route="zoom" data-id="' + route.id + '" title="Zoom to ' + esc(route.name) + '" aria-label="Zoom to ' + esc(route.name) + '"><i data-lucide="locate-fixed"></i></button>' +
       '<button type="button" class="modern-icon-btn sa-icon-btn" data-route="remove" data-id="' + route.id + '" title="Remove ' + esc(route.name) + '" aria-label="Remove ' + esc(route.name) + '"><i data-lucide="trash-2"></i></button></span></div>';
     if (open) {
-      html += '<div class="sa-site-body">' + (route.error ? '<div class="sa-warn rd-error" role="alert"><i data-lucide="circle-alert"></i><span>' + esc(route.error) + '</span></div>' : '') +
+      html += '<div class="sa-site-body">' + (RD.terrainNote && !route.error ? RD.terrainNote(route).map(warn).join('') : '') + (route.error ? '<div class="sa-warn rd-error" role="alert"><i data-lucide="circle-alert"></i><span>' + esc(route.error) + '</span></div>' : '') +
         '<div class="sa-tabs" role="tablist">' + TABS.map(function(t) {
           return '<button type="button" class="sa-tab' + (t[0] === openTab ? ' sa-on' : '') + '" role="tab" aria-selected="' + (t[0] === openTab) + '" data-route="tab" data-tab="' + t[0] + '">' + t[1] + '</button>';
         }).join('') + '</div>' + TABS.find(function(t) { return t[0] === openTab; })[2](route) + '</div>';
@@ -839,6 +931,7 @@
       case 'tab': openTab = b.dataset.tab; render(); break;
       case 'zoom': flyTo(route); break;
       case 'remove': removeRoute(route); break;
+      case 'show3d': route.show3d = !route.show3d; render(); break;
       case 'suggest': suggestRadii(route); break;
       case 'suggest-undo':
         if (route.suggested) route.points.forEach(function(p, k) { p.r = route.suggested.before[k]; });
@@ -964,6 +1057,12 @@
     })();
   }
 
+  // For route-scenes.js and route-terrain.js
+  RD.exportState = exportState;
+  RD.importState = importState;
+  RD.clearAll = clearAll;
+  RD.render = render;
+  RD.toCartesian = toCartesian;
   // For route-profile.js
   RD.current = current;
   RD.preview = preview;

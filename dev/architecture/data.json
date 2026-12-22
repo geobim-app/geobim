@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "a9ab040",
+ "commit": "c648eda",
  "commitDate": "2026-12-22",
  "branch": "staging-next-route",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 47,
+ "unreleased": 48,
  "cesium": "1.148.1",
  "counts": {
-  "scripts": 130,
-  "local": 123,
+  "scripts": 132,
+  "local": 125,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 135,
-  "jsLines": 59993,
+  "jsFiles": 137,
+  "jsLines": 60492,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 48,
@@ -172,9 +172,9 @@
    "id": 8,
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
-   "count": 20,
+   "count": 21,
    "from": 68,
-   "to": 87,
+   "to": 88,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -192,6 +192,7 @@
     "route-design.js",
     "route-profile.js",
     "route-section-view.js",
+    "route-terrain.js",
     "ui-z-offset-extension.js",
     "clipping-planes.js",
     "alignment-section.js",
@@ -202,9 +203,9 @@
    "id": 9,
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
-   "count": 20,
-   "from": 88,
-   "to": 107,
+   "count": 21,
+   "from": 89,
+   "to": 109,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -216,6 +217,7 @@
     "glb-gizmo.js",
     "scenes.js",
     "site-analysis-scenes.js",
+    "route-scenes.js",
     "scenes-store.js",
     "scenes-share.js",
     "share-comments-host.js",
@@ -233,8 +235,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 108,
-   "to": 114,
+   "from": 110,
+   "to": 116,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -250,8 +252,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 115,
-   "to": 117,
+   "from": 117,
+   "to": 119,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -263,8 +265,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 118,
-   "to": 126,
+   "from": 120,
+   "to": 128,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -282,8 +284,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 4,
-   "from": 127,
-   "to": 130,
+   "from": 129,
+   "to": 132,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -792,6 +794,12 @@
    "group": 8
   },
   {
+   "file": "route-terrain.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
    "file": "ui-z-offset-extension.js",
    "local": true,
    "v": true,
@@ -871,6 +879,12 @@
   },
   {
    "file": "site-analysis-scenes.js",
+   "local": true,
+   "v": true,
+   "group": 9
+  },
+  {
+   "file": "route-scenes.js",
    "local": true,
    "v": true,
    "group": 9
@@ -1077,7 +1091,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3682,
+   "lines": 3693,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1126,7 +1140,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.301,
+ "largestShare": 0.299,
  "rules": [
   {
    "n": 1,
@@ -1207,7 +1221,7 @@
  "findings": [
   {
    "id": "module-reference",
-   "title": "35 von 123 lokalen Skripten fehlen in der Module Reference",
+   "title": "35 von 125 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1249,9 +1263,10 @@
   },
   {
    "id": "unreleased",
-   "title": "47 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "48 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Trasse im 3D-Gelände und in Szenen",
     "Route: Radien vorschlagen",
     "Route: Querschnitt an jeder Station",
     "Route: Transportweiten aus der Massenlinie",

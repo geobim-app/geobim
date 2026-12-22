@@ -28,7 +28,7 @@
       </div>
       <div id="rdStatus" class="sa-status" role="status" aria-live="polite"></div>
       <div id="rdList" class="sa-site-list"></div>
-      <div class="modern-hint">Concept study, not for construction. Routes are not saved yet: they are gone after a reload.</div>
+      <div class="modern-hint">Concept study, not for construction. Routes are saved with a scene.</div>
     `;
   }
 

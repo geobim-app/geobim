@@ -320,6 +320,29 @@ var ROUTE_EARTHWORKS = (function(GEO) {
              qLeft: sl.qLeft, qRight: sl.qRight, clipped: sl.clipped, missing: missing };
   }
 
+  // The design as a function (x, y, T) → height, for changing a terrain model.
+  // T: existing height there, returned where nothing is built. result: from
+  // compute. Beyond the limits of the earthworks (plus MARGIN, as a coarser
+  // terrain model meets the slopes elsewhere) the terrain stays.
+  var MARGIN = 3;                // m
+  function designAt(axis, profile, section, result) {
+    var sec = Object.assign({}, section), slices = result.slices;
+    return function(x, y, T) {
+      var w = GEO.locate(axis, x, y), q = w.q;
+      if (!w.square) {
+        if (w.s <= axis.start || w.s >= axis.end) return T;
+        q = q < 0 ? -w.dist : w.dist;       // outside of a kink: slope around the point
+      }
+      var lo = 0, hi = slices.length - 1;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (w.s > slices[mid].s1) lo = mid + 1; else hi = mid; }
+      if (q < slices[lo].qLeft - MARGIN || q > slices[lo].qRight + MARGIN) return T;
+      var z = GEO.gradientAt(profile, w.s).z;
+      if (q >= -sec.left && q <= sec.right) return z + formationOffset(sec, q);
+      var P = z + formationOffset(sec, q < 0 ? -sec.left : sec.right), d = q < 0 ? -sec.left - q : q - sec.right;
+      return Math.min(Math.max(T, P - d / sec.slopeFill), P + d / sec.slopeCut);
+    };
+  }
+
   // Volumes per section of the route: [{ s0, s1, cut, fill, mass }], mass at
   // s1. Slices that cross a boundary are divided by length.
   function byStation(result, step) {
@@ -401,7 +424,7 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     return haulage([{ s: result.slices[0].s0, m: 0 }].concat(result.slices.map(function(x) { return { s: x.s1, m: x.mass }; })));
   }
 
-  return { sectionAt: sectionAt, haul: haul, haulage: haulage, byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
+  return { designAt: designAt, sectionAt: sectionAt, haul: haul, haulage: haulage, byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
 })(typeof require === 'function' ? require('./route-geometry.js') : ROUTE_GEOMETRY);
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ROUTE_EARTHWORKS;

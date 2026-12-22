@@ -157,11 +157,13 @@
 | Earthworks | Cut, fill, surplus or missing volume, greatest cut and fill on the axis; warnings with stations (tight curves, overlapping slopes, missing heights). Height sources as in the site analysis. Concept study, not for construction. | `route-design.js`, `route-earthworks.js` |
 | Elevation View | Gradient over the terrain with cut and fill, mass curve below; grade points are dragged with live volumes, the pointer shows the station on the map. Phones: view only. | `route-profile.js` |
 | Cross-section View | Terrain, formation level, slopes, pavement and areas of cut and fill at one station, same scale in both directions; follows the pointer in the elevation view or a typed station, shown as a line on the map. | `route-section-view.js`, `route-earthworks.js` |
+| Route in the Terrain | Earthworks change the terrain of the map down to the formation level, the road lies on it as a surface; mountain button per route. Needs Mapterhorn or ArcGIS terrain, with a note otherwise. A route wins over a planum of the site analysis; volumes count from the original terrain. | `route-terrain.js`, `route-earthworks.js`, `site-analysis.js` |
+| Saved with Scenes | Routes with points, gradient, section and settings are saved and shared with a scene; terrain heights are loaded again. | `route-scenes.js`, `route-design.js` |
 | Haulage | Balanced stretches of the mass curve with volume, direction and average haul, and where earth is left over or missing. | `route-earthworks.js`, `route-design.js`, `route-profile.js` |
 | Volumes per Section | Table with cut, fill and mass curve in even steps along the route. | `route-design.js`, `route-earthworks.js` |
 | Checks | `node tools/route-check.js` compares the calculation with cases of known result. | `tools/route-check.js` |
 
-Not yet: route in the 3D terrain, saving with scenes, exports.
+Not yet: exports.
 
 ---
 
@@ -571,6 +573,8 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `route-design.js` | Panel “Route”: drawing, terrain heights, result in panel and map |
 | `route-profile.js` | Elevation view of a route: gradient, mass curve, dragging grade points |
 | `route-section-view.js` | Cross-section of a route at one station |
+| `route-terrain.js` | Routes in the 3D terrain: changed terrain and road surface |
+| `route-scenes.js` | Saves routes with scenes and restores them |
 | `ui-route-section.js` | Markup of the “Route” section |
 | `clipping.js` | Polygon and rectangle clipping masks |
 | `pointcloud.js` | Point cloud detection, EDL, color modes, rendering presets |
