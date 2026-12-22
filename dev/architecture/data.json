@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "23b540c",
+ "commit": "5e554f5",
  "commitDate": "2026-12-22",
  "branch": "staging-next-dxf",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 37,
+ "unreleased": 38,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 122,
   "local": 115,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 127,
-  "jsLines": 57088,
+  "jsFiles": 129,
+  "jsLines": 57151,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 47,
@@ -1021,7 +1021,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3557,
+   "lines": 3620,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1070,7 +1070,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.314,
+ "largestShare": 0.315,
  "rules": [
   {
    "n": 1,
@@ -1193,9 +1193,10 @@
   },
   {
    "id": "unreleased",
-   "title": "37 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "38 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Site Analysis: Planum nur mit Abtrag oder nur mit Auftrag",
     "Site Analysis: Region mit Planum exportieren",
     "Rhino-Plugin-Tokens für Mitglieder",
     "Demo-Szene „Manhattan in IFC“ mit Ansichten der Landmarken",
