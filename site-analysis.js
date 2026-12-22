@@ -69,7 +69,11 @@
     settings: { source: 'mapterhorn', cell: 1 },
     drawing: null,
     profile: null,
-    job: null
+    job: null,
+    // Hooks for extension modules
+    cardExtras: [],     // site → HTML, rows in the card of an analyzed site
+    siteOptions: [],    // site → HTML, below the head of every card
+    beforeRender: []    // called before the site list is rendered
   };
 
   var seq = 0;
@@ -1216,6 +1220,17 @@
     site.grading = null;
     updateTerrain();
     refreshProfileGrading();
+  }
+
+  // One grading as other modules see it: grid, graded height R(k) per cell
+  function gradingUnit(site) {
+    var gr = site.grading, gs = gr.grid, rs = gr.result;
+    return {
+      site: site, gg: gs, t: rs.t, cut: rs.cut, fill: rs.fill,
+      R: function(k) { return gradeHeight(gs.T[k], gs.D[k], rs.t, gr.slopeCut, gr.slopeFill); },
+      planum: function(k) { return gs.D[k] === 0; },
+      inBand: function(k) { return gs.D[k] <= gs.W && isFinite(gs.T[k]); }
+    };
   }
 
   // ---- Terrain: wrap the active heightmap provider ----
@@ -2389,6 +2404,7 @@
         iconBtn('site-zoom', site, null, 'crosshair', 'Zoom to ' + esc(site.name)) +
         iconBtn('site-remove', site, null, 'trash-2', 'Remove ' + esc(site.name), true) +
       '</div>';
+    SA.siteOptions.forEach(function(fn) { html += fn(site); });
     if (!g) {
       html += '<button type="button" class="modern-btn modern-btn-primary sa-full" data-sa="site-analyze" data-site="' + sid + '"' +
         (busy ? ' disabled' : '') + '><i data-lucide="scan-search"></i><span>Analyze terrain</span></button>';
@@ -2448,6 +2464,7 @@
   }
 
   function renderSites() {
+    SA.beforeRender.forEach(function(fn) { fn(); });
     var list = byId('saSiteList');
     if (!list) return;
     if (!SA.sites.length) {
@@ -2669,6 +2686,7 @@
         ring: site.ring.map(function(p) { return [round(p[0], 8), round(p[1], 8)]; }),
         analysis: g ? { source: g.sourceKey, cell: g.requested } : null,
         contourInterval: site.contourInterval,
+        plot: !!site.plot,
         cut: { mode: site.cut.mode, target: isFinite(site.cut.target) ? round(site.cut.target, 2) : null, swell: site.cut.swell },
         layers: layers
       };
@@ -2750,6 +2768,7 @@
       var site = addSite(s.ring.map(function(p) { return [Number(p[0]), Number(p[1])]; }), s.origin || 'scene', { name: s.name, quiet: true });
       if (!site) { problems.push('Site analysis: "' + (s.name || 'site') + '" could not be added'); return; }
       if (s.contourInterval === 'auto' || CONTOUR_STEPS.indexOf(Number(s.contourInterval)) !== -1) site.contourInterval = s.contourInterval;
+      site.plot = s.plot === true;           // site-analysis-plot.js
       restored.push({ site: site, data: s });
     });
 
@@ -2836,11 +2855,11 @@
   SA.exportLandXml = exportLandXml;
   SA.exportGlb = exportGlb;
   SA.exportTerrainLandXml = exportTerrainLandXml;
-  // For export modules (site-analysis-dxf.js): helpers, and functions
-  // site → HTML that add rows to the card of an analyzed site
+  // For extension modules (site-analysis-dxf.js, site-analysis-plot.js): helpers
   SA.exportKit = { utmProjector: utmProjector, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
-                   fileBase: fileBase, download: download, status: status, num: num };
-  SA.cardExtras = [];
+                   fileBase: fileBase, download: download, status: status, num: num,
+                   CUT_EPS: CUT_EPS, gradingUnit: gradingUnit, rasterCanvas: rasterCanvas, ds: ds, rgb: rgb, cssVar: cssVar,
+                   cesiumColor: cesiumColor, iconBtn: iconBtn, flyToLocal: flyToLocal };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
