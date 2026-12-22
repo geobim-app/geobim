@@ -73,6 +73,8 @@
     // Hooks for extension modules
     exportItems: [],    // site → { group, buttons, note } for the Export tab (see exportTab)
     projectors: [],     // async site → { info: { epsg, datum }, name, en(x, y) } or null: export coordinates
+    heightSources: {},  // key → { label, sample(lons, lats, job, onProgress) → { heights, source, datum, zoom, pixelM, credit, smooth } }
+    analysisInfo: [],   // site → HTML, below the facts in the Analysis tab
     siteOptions: [],    // site → HTML, below the head of an open card
     siteBadges: [],     // site → { text, alert }, short facts in the head of the card
     gradingInfo: [],    // site → HTML, below the grading settings
@@ -313,6 +315,12 @@
       };
     }
 
+    var extra = SA.heightSources[sourceKey || SA.settings.source];
+    if (extra) {
+      progress(0, label + ': loading ' + extra.label);
+      return extra.sample(lons, lats, job, function(f, text) { progress(f, label + ': ' + text); });
+    }
+
     var v = viewer(), scene = v.scene;
     var google = useGoogle();
     var provider = baseTerrainProvider();   // never the graded terrain of this module
@@ -520,6 +528,11 @@
   function cellX(g, i) { return g.x0 + (i + 0.5) * g.cell; }
   function cellY(g, j) { return g.yTop - (j + 0.5) * g.cell; }
 
+  async function reanalyze(site) {
+    await analyzeSite(site);
+    if (site.grading && site.grid) { site.grading.grid = null; await computeGrading(site); }
+  }
+
   // opts: { source, cell } override the section settings (scene restore)
   async function analyzeSite(site, opts) {
     opts = opts || {};
@@ -560,7 +573,9 @@
       var res = await sampleHeights(lons, lats, job, site.name, sourceKey);
       var h = new Float32Array(n).fill(NaN);
       for (k = 0; k < idx.length; k++) h[idx[k]] = res.heights[k];
-      if (!fillGaps(h, need, nx, ny)) throw new Error('No height data for this area');
+      var gaps = 0, insideCells = 0;
+      for (k = 0; k < n; k++) if (inside[k]) { insideCells++; if (!isFinite(h[k])) gaps++; }
+      if (!fillGaps(h, need, nx, ny, res.smooth)) throw new Error('No height data for this area');
 
       var N = await undulation(site.frame.lon0, site.frame.lat0);
       var west = site.frame.lon0 + plan.x0 / site.frame.m.lon;
@@ -572,7 +587,7 @@
         north: north, south: north - ny * plan.cell / site.frame.m.lat,
         inside: inside, need: need, h: h,
         source: res.source, datum: res.datum, zoom: res.zoom, pixelM: res.pixelM,
-        sourceKey: sourceKey,
+        sourceKey: sourceKey, credit: res.credit || null, gapShare: insideCells ? gaps / insideCells : 0,
         N: N.n
       };
       derivatives(g);
@@ -592,10 +607,30 @@
     }
   }
 
+  // Spans filled cells smoothly between their surroundings (Laplace, successive
+  // over-relaxation), e.g. the ground below a building
+  function smoothGaps(h, need, nx, ny, gaps) {
+    for (var it = 0; it < 400; it++) {
+      var worst = 0;
+      for (var q = 0; q < gaps.length; q++) {
+        var c = gaps[q], i = c % nx, j = (c - i) / nx, sum = 0, cnt = 0;
+        if (i > 0 && need[c - 1]) { sum += h[c - 1]; cnt++; }
+        if (i < nx - 1 && need[c + 1]) { sum += h[c + 1]; cnt++; }
+        if (j > 0 && need[c - nx]) { sum += h[c - nx]; cnt++; }
+        if (j < ny - 1 && need[c + nx]) { sum += h[c + nx]; cnt++; }
+        if (!cnt) continue;
+        var d = 1.8 * (sum / cnt - h[c]);
+        h[c] += d;
+        if (Math.abs(d) > worst) worst = Math.abs(d);
+      }
+      if (worst < 0.001) break;
+    }
+  }
+
   // Cells without a height take the nearest valid one (breadth first)
-  function fillGaps(h, need, nx, ny) {
-    var queue = [];
-    for (var k = 0; k < h.length; k++) if (need[k] && isFinite(h[k])) queue.push(k);
+  function fillGaps(h, need, nx, ny, smooth) {
+    var queue = [], gaps = [];
+    for (var k = 0; k < h.length; k++) if (need[k]) (isFinite(h[k]) ? queue : gaps).push(k);
     if (!queue.length) return false;
     for (var head = 0; head < queue.length; head++) {
       var c = queue[head], i = c % nx, j = (c - i) / nx;
@@ -605,6 +640,7 @@
         if (m >= 0 && need[m] && !isFinite(h[m])) { h[m] = h[c]; queue.push(m); }
       }
     }
+    if (smooth && gaps.length) smoothGaps(h, need, nx, ny, gaps);
     return true;
   }
 
@@ -1153,7 +1189,7 @@
     var res = await sampleHeights(lons, lats, job, site.name + ' grading', site.grid.sourceKey);
     var T = new Float32Array(n).fill(NaN), need = new Uint8Array(n);
     for (k = 0; k < idx.length; k++) { T[idx[k]] = res.heights[k]; need[idx[k]] = 1; }
-    if (!fillGaps(T, need, plan.nx, plan.ny)) throw new Error('No height data for the grading area');
+    if (!fillGaps(T, need, plan.nx, plan.ny, res.smooth)) throw new Error('No height data for the grading area');
     var west = site.frame.lon0 + plan.x0 / site.frame.m.lon;
     var north = site.frame.lat0 + plan.yTop / site.frame.m.lat;
     return {
@@ -1580,6 +1616,11 @@
     return { verts: verts, tris: tris };
   }
 
+  // Source line of an exported file for the sources of extension modules
+  function creditText(g) {
+    return (g.credit || g.source) + (g.gapShare >= 0.005 ? '; ' + num(g.gapShare * 100) + ' % of the area without ground height (buildings, water), interpolated' : '');
+  }
+
   async function exportTerrainLandXml(site) {
     var g = site.grid;
     if (!g) return;
@@ -1589,7 +1630,7 @@
     if (!mesh.tris.length) { status('No terrain triangles in this area', 'error'); return; }
     var en = mesh.verts.map(function(v) { return proj.en(v.x, v.y); });
     var now = new Date(), date = now.toISOString().slice(0, 10), time = now.toISOString().slice(11, 19);
-    var credit = g.sourceKey === 'mapterhorn' ? 'Terrain © Mapterhorn and its sources (https://mapterhorn.com/attribution)' : g.source;
+    var credit = g.sourceKey === 'mapterhorn' ? 'Terrain © Mapterhorn and its sources (https://mapterhorn.com/attribution)' : creditText(g);
     var desc = 'Existing terrain, grid ' + num(g.cell, g.cell % 1 ? 1 : 0) + ' m' +
       (g.pixelM ? ', source data ≈ ' + num(g.pixelM, g.pixelM < 10 ? 1 : 0) + ' m' : '') +
       ', area plus one cell; heights ' + g.datum + '; ' + credit + '. Sampled terrain without breaklines, not an official survey.';
@@ -2032,6 +2073,14 @@
       var hs = Array.from(res.heights);
       var valid = hs.filter(isFinite);
       if (!valid.length) throw new Error('No height data along the line');
+      for (i = 1; res.smooth && i < hs.length; i++) {   // straight line across a gap
+        if (isFinite(hs[i]) || !isFinite(hs[i - 1])) continue;
+        var to = i;
+        while (to < hs.length && !isFinite(hs[to])) to++;
+        if (to === hs.length) break;
+        var from = i - 1;
+        for (; i < to; i++) hs[i] = hs[from] + (hs[to] - hs[from]) * (stations[i] - stations[from]) / (stations[to] - stations[from]);
+      }
       for (i = 0; i < hs.length; i++) {
         if (isFinite(hs[i])) continue;
         for (var dd = 1; dd < hs.length; dd++) {
@@ -2526,6 +2575,8 @@
     if (g.coarsened) html += '<div class="sa-warn"><i data-lucide="info"></i>Grid coarsened from ' + num(g.requested, 1) + ' m to ' + num(g.cell, 1) + ' m (max. ' + num(MAX_SAMPLES) + ' cells)</div>';
     if (g.pixelM && g.cell < g.pixelM * 0.75) html += '<div class="sa-warn"><i data-lucide="info"></i>The terrain data here is coarser (≈ ' + num(g.pixelM, 1) + ' m) than the grid</div>';
     if (g.sourceKey === 'active' && /3D Tiles/.test(g.source)) html += '<div class="sa-warn"><i data-lucide="info"></i>Surface model: buildings and trees count as terrain</div>';
+    if (g.gapShare >= 0.005) html += '<div class="sa-warn"><i data-lucide="info"></i>' + num(g.gapShare * 100) + ' % of the area has no ground height (buildings, water) and is interpolated</div>';
+    SA.analysisInfo.forEach(function(fn) { html += fn(site) || ''; });
 
     // Contours
     var c = site.layers.contours, interval = site.contourInterval;
@@ -2639,7 +2690,7 @@
 
   function renderSettingsSummary() {
     var el = byId('saSettingsSummary');
-    if (el) el.textContent = (SA.settings.source === 'active' ? 'Active terrain' : 'Mapterhorn DGM') + ' · ' + num(SA.settings.cell, SA.settings.cell % 1 ? 1 : 0) + ' m';
+    if (el) el.textContent = (SA.heightSources[SA.settings.source] ? SA.heightSources[SA.settings.source].label : SA.settings.source === 'active' ? 'Active terrain' : 'Mapterhorn DGM') + ' · ' + num(SA.settings.cell, SA.settings.cell % 1 ? 1 : 0) + ' m';
   }
 
   // Selector of the focused control, to focus it again after rendering
@@ -2711,9 +2762,7 @@
       case 'cancel': if (SA.job) SA.job.cancelled = true; break;
       case 'site-analyze':
         // A new grid invalidates the grading band: sample it again afterwards
-        if (site) analyzeSite(site).then(function() {
-          if (site.grading && site.grid) { site.grading.grid = null; computeGrading(site); }
-        });
+        if (site) reanalyze(site);
         break;
       case 'grading':
         if (!site || !site.grid) break;
@@ -2993,7 +3042,7 @@
     });
   }
 
-  function validSource(s) { return s === 'mapterhorn' || s === 'active' ? s : 'mapterhorn'; }
+  function validSource(s) { return s === 'active' || SA.heightSources[s] ? s : 'mapterhorn'; }
 
   // Rebuilds sites, grids, layers and the profile. Resolves a list of problems.
   async function importState(state) {
@@ -3096,7 +3145,7 @@
   SA.exportGlb = exportGlb;
   SA.exportTerrainLandXml = exportTerrainLandXml;
   // For extension modules (site-analysis-dxf.js, site-analysis-plot.js): helpers
-  SA.exportKit = { projector: exportProjector, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
+  SA.exportKit = { projector: exportProjector, creditText: creditText, reanalyze: reanalyze, renderSettingsSummary: renderSettingsSummary, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
                    fileBase: fileBase, download: download, status: status, num: num,
                    CUT_EPS: CUT_EPS, gradingUnit: gradingUnit, rasterCanvas: rasterCanvas, ds: ds, rgb: rgb, cssVar: cssVar,
                    cesiumColor: cesiumColor, iconBtn: iconBtn, exportBtn: exportBtn, flyToLocal: flyToLocal,

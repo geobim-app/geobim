@@ -42,6 +42,7 @@
         <label class="modern-label" for="saSource">Height source</label>
         <select id="saSource" class="modern-select sa-select">
           <option value="mapterhorn" selected>Mapterhorn DGM (bare earth)</option>
+          <option value="ahn">AHN terrain model (Netherlands, 0.5 m, NAP)</option>
           <option value="active">Active terrain / Google 3D Tiles</option>
         </select>
         <label class="modern-label" for="saCell">Grid resolution</label>
@@ -54,7 +55,8 @@
         </select>
         <div class="modern-hint">
           <strong>Mapterhorn DGM</strong> reads open terrain models directly (bare earth, about 1 m in most of Germany,
-          30 m elsewhere), whatever terrain is shown. Heights are orthometric. Sites and layers are saved with a scene (Scenes) and recomputed when it is loaded.
+          30 m elsewhere), whatever terrain is shown. Heights are orthometric.
+          <strong>AHN</strong> is the official ground model of the Netherlands. Sites and layers are saved with a scene (Scenes) and recomputed when it is loaded.
         </div>
       </details>
 
