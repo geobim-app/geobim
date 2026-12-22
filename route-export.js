@@ -9,7 +9,7 @@
 
 
 // ===============================
-// ROUTE EXPORT (LandXML, DXF, CSV)
+// ROUTE EXPORT (LandXML, DXF, CSV; IFC in route-ifc.js)
 // ROUTE_EXPORT holds the writers: no page and no Cesium needed, they also run
 // in Node (tools/route-check.js). The part below adds the tab "Export" to the
 // panel (route-design.js).
@@ -313,17 +313,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ROUTE_EXPO
       '<label class="rd-field"><span>Stations every</span><select class="modern-select" data-route-export-step>' +
       STEPS.map(function(s) { return '<option value="' + s + '"' + (s === step ? ' selected' : '') + '>' + s + ' m</option>'; }).join('') + '</select></label>' +
       '<label class="sa-check"><input type="checkbox" data-route-export-surfaces' + (withSurfaces ? ' checked' : '') + '> LandXML with surfaces</label>' +
-      '<div class="rd-suggest">' +
+      '<div class="rd-export">' +
       button('landxml', 'file-code', 'LandXML', 'Alignment, profile and surfaces, e.g. for Civil 3D', off) +
       button('dxf', 'drafting-compass', 'DXF', 'Axis, stations, edges and limits of the earthworks, in metres', off) +
-      button('csv', 'table', 'CSV', 'Stations with heights, areas and volumes, for Excel', off) + '</div>' +
-      '<div class="modern-hint">Coordinates: ' + kit.esc(route.crs.name) + ' (EPSG:' + route.crs.epsg + '). The two surfaces of the LandXML, existing terrain and formation level, give the earthworks volume in other programs. Concept study, not for construction.</div>';
+      button('csv', 'table', 'CSV', 'Stations with heights, areas and volumes, for Excel', off) +
+      button('ifc', 'route', 'IFC 4.3', 'Axis and gradient as IfcAlignment, with coordinate system', off || !window.ROUTE_IFC) + '</div>' +
+      '<div class="modern-hint">Coordinates: ' + kit.esc(route.crs.name) + ' (EPSG:' + route.crs.epsg + '). The two surfaces of the LandXML, existing terrain and formation level, give the earthworks volume in other programs. The IFC holds the alignment, not the road body. Concept study, not for construction.</div>';
   }]);
 
   function save(route, type) {
     var base = kit.fileBase(route) || 'route', text, name, mime;
     if (type === 'landxml') { text = ROUTE_EXPORT.landXml(route, { surfaces: withSurfaces }); name = base + '.xml'; mime = 'application/xml'; }
     else if (type === 'dxf') { text = ROUTE_EXPORT.dxf(route, step, SA.dxfKit); name = base + '.dxf'; mime = 'application/dxf'; }
+    else if (type === 'ifc') { text = ROUTE_IFC.write(route, { file: base, stationText: ROUTE_EXPORT.stationText }); name = base + '.ifc'; mime = 'application/x-step'; }
     else { text = ROUTE_EXPORT.csv(route, step); name = base + '-stations.csv'; mime = 'text/csv;charset=utf-8'; }
     var blob = new Blob([text], { type: mime });
     kit.download(name, blob);

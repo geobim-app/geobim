@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "d44286a",
+ "commit": "4160e89",
  "commitDate": "2026-12-22",
  "branch": "staging-next-route",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 50,
+ "unreleased": 51,
  "cesium": "1.148.1",
  "counts": {
-  "scripts": 133,
-  "local": 126,
+  "scripts": 134,
+  "local": 127,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 138,
-  "jsLines": 60967,
+  "jsFiles": 139,
+  "jsLines": 61154,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 48,
@@ -172,9 +172,9 @@
    "id": 8,
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
-   "count": 22,
+   "count": 23,
    "from": 68,
-   "to": 89,
+   "to": 90,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -193,6 +193,7 @@
     "route-profile.js",
     "route-section-view.js",
     "route-terrain.js",
+    "route-ifc.js",
     "route-export.js",
     "ui-z-offset-extension.js",
     "clipping-planes.js",
@@ -205,8 +206,8 @@
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
    "count": 21,
-   "from": 90,
-   "to": 110,
+   "from": 91,
+   "to": 111,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -236,8 +237,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 111,
-   "to": 117,
+   "from": 112,
+   "to": 118,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -253,8 +254,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 118,
-   "to": 120,
+   "from": 119,
+   "to": 121,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -266,8 +267,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 121,
-   "to": 129,
+   "from": 122,
+   "to": 130,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -285,8 +286,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 4,
-   "from": 130,
-   "to": 133,
+   "from": 131,
+   "to": 134,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -801,6 +802,12 @@
    "group": 8
   },
   {
+   "file": "route-ifc.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
    "file": "route-export.js",
    "local": true,
    "v": true,
@@ -1147,7 +1154,7 @@
    "purpose": "Panel “Route”: drawing, terrain heights, result in panel and map"
   }
  ],
- "largestShare": 0.297,
+ "largestShare": 0.296,
  "rules": [
   {
    "n": 1,
@@ -1228,7 +1235,7 @@
  "findings": [
   {
    "id": "module-reference",
-   "title": "35 von 126 lokalen Skripten fehlen in der Module Reference",
+   "title": "35 von 127 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1270,9 +1277,10 @@
   },
   {
    "id": "unreleased",
-   "title": "50 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "51 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Achse als IFC 4.3",
     "Route: Export als LandXML, DXF und CSV",
     "Route: Abschnitte mit eigenem Querschnitt",
     "Route: Trasse im 3D-Gelände und in Szenen",
