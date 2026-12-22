@@ -72,6 +72,7 @@
     job: null,
     // Hooks for extension modules
     exportItems: [],    // site → { group, buttons, note } for the Export tab (see exportTab)
+    projectors: [],     // async site → { info: { epsg, datum }, name, en(x, y) } or null: export coordinates
     siteOptions: [],    // site → HTML, below the head of an open card
     siteBadges: [],     // site → { text, alert }, short facts in the head of the card
     gradingInfo: [],    // site → HTML, below the grading settings
@@ -306,7 +307,7 @@
       return {
         heights: r.heights,
         source: 'Mapterhorn DGM',
-        datum: 'orthometric (Mapterhorn; NHN in Germany)',
+        datum: (SA.heightDatum && SA.heightDatum(midLon, midLat)) || 'orthometric (Mapterhorn; NHN in Germany)',
         zoom: r.minZoom,
         pixelM: pixelSize(r.minZoom, midLat)
       };
@@ -1921,13 +1922,23 @@
     };
   }
 
+  // Coordinate system of the LandXML and DXF exports: UTM unless a module
+  // offers another one for the site (SA.projectors, e.g. site-analysis-rd.js)
+  async function exportProjector(site) {
+    for (var i = 0; i < SA.projectors.length; i++) {
+      var p = await SA.projectors[i](site);
+      if (p) return p;
+    }
+    return utmProjector(site);
+  }
+
   function xmlEsc(s) { return esc(s).replace(/'/g, '&apos;'); }
 
   async function exportLandXml(site0) {
     if (!site0.grading || !site0.grading.result) return;
     var u = gradingUnit(site0), site = u.site;
     status('Preparing LandXML…', '');
-    var proj = await utmProjector(site), mesh = gradingMesh(u);
+    var proj = await exportProjector(site), mesh = gradingMesh(u);
     var now = new Date(), date = now.toISOString().slice(0, 10), time = now.toISOString().slice(11, 19);
     var en = mesh.verts.map(function(v) { return proj.en(v.x, v.y); });
     function surface(name, desc, key) {
@@ -1999,7 +2010,7 @@
     if (!g) return;
     if (isSurfaceModel(g)) { status('Google 3D Tiles are a surface model, not a DGM — analyze with Mapterhorn for the LandXML terrain', 'error'); return; }
     status('Preparing LandXML…', '');
-    var proj = await utmProjector(site), mesh = terrainMesh(g);
+    var proj = await exportProjector(site), mesh = terrainMesh(g);
     if (!mesh.tris.length) { status('No terrain triangles in this area', 'error'); return; }
     var en = mesh.verts.map(function(v) { return proj.en(v.x, v.y); });
     var now = new Date(), date = now.toISOString().slice(0, 10), time = now.toISOString().slice(11, 19);
@@ -3608,7 +3619,7 @@
   SA.exportGlb = exportGlb;
   SA.exportTerrainLandXml = exportTerrainLandXml;
   // For extension modules (site-analysis-dxf.js, site-analysis-plot.js): helpers
-  SA.exportKit = { utmProjector: utmProjector, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
+  SA.exportKit = { projector: exportProjector, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
                    fileBase: fileBase, download: download, status: status, num: num,
                    CUT_EPS: CUT_EPS, gradingUnit: gradingUnit, rasterCanvas: rasterCanvas, ds: ds, rgb: rgb, cssVar: cssVar,
                    cesiumColor: cesiumColor, iconBtn: iconBtn, exportBtn: exportBtn, flyToLocal: flyToLocal,

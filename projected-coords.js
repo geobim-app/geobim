@@ -17,8 +17,10 @@
 // The datum shift uses the official AdV BeTA2007 grid (geodesy/de_adv_BETA2007.tif,
 // from PROJ-data — "Derived from work by AdV. Free redistribution is allowed"),
 // the same transformation PROJ picks; results match PROJ to the millimetre.
-// proj4js is loaded on first use, geotiff.js and the grid only for
-// Gauss-Krüger. Outside the grid (i.e. outside Germany) there is no
+// RD New: WGS84/ETRS89 -> Amersfoort / RD New (EPSG:28992) with the official
+// RDNAPTRANS2018 grid (geodesy/nl_nsgi_rdtrans2018.tif, NSGI, CC BY 4.0).
+// proj4js is loaded on first use, geotiff.js and the grids only for
+// Gauss-Krüger and RD New. Outside the grid (i.e. outside Germany) there is no
 // Gauss-Krüger result.
 // ===============================
 'use strict';
@@ -27,11 +29,17 @@ var GEOBIM_PROJ = (function() {
 
   var PROJ4_URL = 'https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.22.0/proj4.js';
   var GEOTIFF_URL = 'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js';
-  var GRID_URL = 'geodesy/de_adv_BETA2007.tif';
   var GRID_KEY = 'beta2007';
+  var RD_KEY = 'rdtrans2018';
+  var GRIDS = {};
+  GRIDS[GRID_KEY] = 'geodesy/de_adv_BETA2007.tif';
+  GRIDS[RD_KEY] = 'geodesy/nl_nsgi_rdtrans2018.tif';
+  // EPSG:28992, datum shift from the grid
+  var RD_DEF = '+proj=sterea +lat_0=52.1561605555556 +lon_0=5.38763888888889 +k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +nadgrids=@' +
+    RD_KEY + ' +units=m +no_defs';
 
   var proj4Promise = null;
-  var gridPromise = null;
+  var gridPromises = {};
 
   function loadScript(url) {
     return new Promise(function(resolve, reject) {
@@ -52,17 +60,20 @@ var GEOBIM_PROJ = (function() {
     return proj4Promise;
   }
 
-  function loadGrid() {
-    if (!gridPromise) {
-      gridPromise = (async function() {
+  function loadGrid(key) {
+    if (!gridPromises[key]) {
+      gridPromises[key] = (async function() {
         await loadProj4();
         if (typeof GeoTIFF === 'undefined') await loadScript(GEOTIFF_URL);
-        var tiff = await GeoTIFF.fromUrl(GRID_URL);
-        await proj4.nadgrid(GRID_KEY, tiff).ready;
+        // whole file at once: fromUrl needs range requests beyond 64 kB
+        var res = await fetch(GRIDS[key]);
+        if (!res.ok) throw new Error('Failed to load ' + GRIDS[key]);
+        var tiff = await GeoTIFF.fromArrayBuffer(await res.arrayBuffer());
+        await proj4.nadgrid(key, tiff).ready;
       })();
-      gridPromise.catch(function() { gridPromise = null; });
+      gridPromises[key].catch(function() { gridPromises[key] = null; });
     }
-    return gridPromise;
+    return gridPromises[key];
   }
 
   function utmZone(lat, lon) {
@@ -106,7 +117,7 @@ var GEOBIM_PROJ = (function() {
   async function fromWGS84(lat, lon) {
     var zone = Math.round(lon / 3);
     if (zone < 2 || zone > 5) return null;
-    await loadGrid();
+    await loadGrid(GRID_KEY);
     var def = '+proj=tmerc +lat_0=0 +lon_0=' + (zone * 3) + ' +k=1 +x_0=' + (zone * 1000000 + 500000) +
       ' +y_0=0 +ellps=bessel +nadgrids=@' + GRID_KEY + ' +units=m +no_defs';
     var en = proj4('WGS84', def, [lon, lat]);
@@ -114,7 +125,21 @@ var GEOBIM_PROJ = (function() {
     return { zone: zone, epsg: 31464 + zone, easting: en[0], northing: en[1] };
   }
 
-  return { utmFromWGS84: utmFromWGS84, gaussKruegerFromWGS84: fromWGS84 };
+  /**
+   * Converter to RD New (EPSG:28992): resolves to a function
+   * (lon, lat) → [x, y] in metres, null outside the grid. The system is only
+   * defined for the Netherlands; the grid reaches further, the caller checks.
+   */
+  async function rdConverter() {
+    await loadGrid(RD_KEY);
+    var conv = proj4('WGS84', RD_DEF);
+    return function(lon, lat) {
+      var en = conv.forward([lon, lat]);
+      return en && Number.isFinite(en[0]) && Number.isFinite(en[1]) ? en : null;
+    };
+  }
+
+  return { utmFromWGS84: utmFromWGS84, gaussKruegerFromWGS84: fromWGS84, rdConverter: rdConverter };
 })();
 
 window.GEOBIM_PROJ = GEOBIM_PROJ;

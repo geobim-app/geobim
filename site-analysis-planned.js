@@ -278,7 +278,7 @@
     var g = region.grid, sites = gradedSites(region);
     if (kit.isSurfaceModel(g)) throw new Error('Google 3D Tiles are a surface model, not a DGM — analyze with Mapterhorn for this export');
     if (!sites.length) throw new Error('No applied grading in this area');
-    return { proj: await kit.utmProjector(region), items: kit.gradingItems(), sites: sites,
+    return { proj: await kit.projector(region), items: kit.gradingItems(), sites: sites,
              rings: sites.map(function(s) { return ringIn(region, s); }), list: summary(region, sites) };
   }
 

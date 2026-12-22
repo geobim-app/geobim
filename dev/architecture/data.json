@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-22",
- "commit": "5e554f5",
+ "commit": "016ea58",
  "commitDate": "2026-12-22",
  "branch": "staging-next-dxf",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 38,
+ "unreleased": 39,
  "cesium": "1.148.1",
  "counts": {
-  "scripts": 122,
-  "local": 115,
+  "scripts": 123,
+  "local": 116,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 129,
-  "jsLines": 57151,
+  "jsFiles": 130,
+  "jsLines": 57291,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 47,
@@ -171,9 +171,9 @@
    "id": 8,
    "name": "UI, Analyse, Schnitte",
    "color": "#b9efe3",
-   "count": 13,
+   "count": 14,
    "from": 67,
-   "to": 79,
+   "to": 80,
    "files": [
     "ui.js",
     "split-compare.js",
@@ -184,6 +184,7 @@
     "site-analysis-dxf.js",
     "site-analysis-plot.js",
     "site-analysis-planned.js",
+    "site-analysis-rd.js",
     "ui-z-offset-extension.js",
     "clipping-planes.js",
     "alignment-section.js",
@@ -195,8 +196,8 @@
    "name": "Konto, Platzierung, 4D, Szenen & Teilen",
    "color": "#3fb8a0",
    "count": 20,
-   "from": 80,
-   "to": 99,
+   "from": 81,
+   "to": 100,
    "files": [
     "account-ui.js",
     "ion-layer-assets.js",
@@ -225,8 +226,8 @@
    "name": "Splats & iTwin",
    "color": "#7f8ea3",
    "count": 7,
-   "from": 100,
-   "to": 106,
+   "from": 101,
+   "to": 107,
    "files": [
     "splat.js",
     "splat-ui.js",
@@ -242,8 +243,8 @@
    "name": "Navigation",
    "color": "#5b6b80",
    "count": 3,
-   "from": 107,
-   "to": 109,
+   "from": 108,
+   "to": 110,
    "files": [
     "firstperson.js",
     "thirdperson.js",
@@ -255,8 +256,8 @@
    "name": "Abschluss, Hilfe, Export, VR",
    "color": "#a3b1c4",
    "count": 9,
-   "from": 110,
-   "to": 118,
+   "from": 111,
+   "to": 119,
    "files": [
     "ui-helpers-modern.js",
     "about-feedback.js",
@@ -274,8 +275,8 @@
    "name": "Sensoren",
    "color": "#cbd5e1",
    "count": 4,
-   "from": 119,
-   "to": 122,
+   "from": 120,
+   "to": 123,
    "files": [
     "iot.js",
     "mqtt.min.js",
@@ -736,6 +737,12 @@
    "group": 8
   },
   {
+   "file": "site-analysis-rd.js",
+   "local": true,
+   "v": true,
+   "group": 8
+  },
+  {
    "file": "ui-z-offset-extension.js",
    "local": true,
    "v": true,
@@ -1021,7 +1028,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3620,
+   "lines": 3631,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1070,7 +1077,7 @@
    "purpose": "EGM2008 geoid as 3D terrain visualisation"
   }
  ],
- "largestShare": 0.315,
+ "largestShare": 0.314,
  "rules": [
   {
    "n": 1,
@@ -1151,7 +1158,7 @@
  "findings": [
   {
    "id": "module-reference",
-   "title": "35 von 115 lokalen Skripten fehlen in der Module Reference",
+   "title": "35 von 116 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
    "items": [
     "demo.js",
@@ -1193,9 +1200,10 @@
   },
   {
    "id": "unreleased",
-   "title": "38 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "39 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Site Analysis: Export in RD New für die Niederlande",
     "Site Analysis: Planum nur mit Abtrag oder nur mit Auftrag",
     "Site Analysis: Region mit Planum exportieren",
     "Rhino-Plugin-Tokens für Mitglieder",
