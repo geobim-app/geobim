@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-19",
- "commit": "434e08a",
- "commitDate": "2026-12-19",
- "branch": "staging-next-credits",
+ "generated": "2026-12-22",
+ "commit": "870f567",
+ "commitDate": "2026-12-20",
+ "branch": "staging-next-contours",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 31,
+ "unreleased": 33,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 119,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 124,
-  "jsLines": 55946,
+  "jsLines": 55964,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 47,
@@ -1000,7 +1000,7 @@
  "largest": [
   {
    "file": "site-analysis.js",
-   "lines": 3368,
+   "lines": 3371,
    "purpose": "Site analysis: contours, slope, aspect, cut & fill, elevation profile, exports"
   },
   {
@@ -1172,11 +1172,12 @@
   },
   {
    "id": "unreleased",
-   "title": "31 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "33 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
     "Rhino-Plugin-Tokens für Mitglieder",
     "Demo-Szene „Manhattan in IFC“ mit Ansichten der Landmarken",
+    "CityGML hochladen",
     "Architekturseite aus dem Repo",
     "swissBUILDINGS3D als 3D-Layer",
     "Demo-Szene „Wind Turbine“ mit WEA-Schattenanalyse",
@@ -1199,6 +1200,7 @@
     "WEA „Buildings“ für Gäste",
     "Punktwolken: EDL im Modus „Fixed Size“ und Schatten",
     "Credits für Manhattan und Grand Central vervollständigt, Links in Demo-Credits",
+    "Geschlossene Höhenlinien werden gezeichnet",
     "SSAO ohne Streifen aus der Luft",
     "Schatten ohne Streifen auf Fassaden",
     "Walk-Modus: Tempo, Boden und Kamera",
