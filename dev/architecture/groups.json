@@ -18,7 +18,7 @@
     { "id": 7, "name": "Licht", "color": "#8fd3c4",
       "files": ["lighting.js", "ibl.js", "postfx.js", "atmosphere.js", "ui-lighting-standalone.js"] },
     { "id": 8, "name": "UI, Analyse, Schnitte", "color": "#b9efe3",
-      "files": ["ui.js", "split-compare.js", "guest-no-ion.js", "ui-clipping-extension.js", "clipping-pit.js", "site-analysis.js", "ui-z-offset-extension.js", "clipping-planes.js", "alignment-section.js", "section-profile.js"] },
+      "files": ["ui.js", "split-compare.js", "guest-no-ion.js", "ui-clipping-extension.js", "clipping-pit.js", "site-analysis.js", "site-analysis-dxf.js", "ui-z-offset-extension.js", "clipping-planes.js", "alignment-section.js", "section-profile.js"] },
     { "id": 9, "name": "Konto, Platzierung, 4D, Szenen & Teilen", "color": "#3fb8a0",
       "files": ["account-ui.js", "ion-layer-assets.js", "owner-session.js", "plugin-tokens.js", "placement-save.js", "sequencing.js", "construction-schedule.js", "glb-gizmo.js", "scenes.js", "site-analysis-scenes.js", "scenes-store.js", "scenes-share.js", "share-comments-host.js", "demo-scenes.js", "demo-scene-views.js", "model-link.js", "view-flights.js", "wea-shadow.js", "wea-live-wind.js", "wea-scene.js"] },
     { "id": 10, "name": "Splats & iTwin", "color": "#7f8ea3",

@@ -2928,6 +2928,8 @@
     if (pts > LANDXML_LARGE) html += '<div class="sa-warn"><i data-lucide="info"></i>LandXML terrain: ' + num(pts) + ' points, about ' +
       num(pts * 130 / 1e6) + ' MB — a coarser grid keeps the file smaller</div>';   // ≈ 130 bytes per point incl. faces
 
+    SA.cardExtras.forEach(function(fn) { html += fn(site); });
+
     html += '<button type="button" class="modern-btn modern-btn-small sa-full" data-sa="site-analyze" data-site="' + sid + '"' + (busy ? ' disabled' : '') +
       ' title="Sample again with the current source and resolution"><i data-lucide="refresh-cw"></i><span>Re-sample</span></button>';
     return html + '</div>';
@@ -3364,6 +3366,11 @@
   SA.exportLandXml = exportLandXml;
   SA.exportGlb = exportGlb;
   SA.exportTerrainLandXml = exportTerrainLandXml;
+  // For export modules (site-analysis-dxf.js): helpers, and functions
+  // site → HTML that add rows to the card of an analyzed site
+  SA.exportKit = { utmProjector: utmProjector, computeContours: computeContours, isSurfaceModel: isSurfaceModel,
+                   fileBase: fileBase, download: download, status: status, num: num };
+  SA.cardExtras = [];
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
