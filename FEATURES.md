@@ -151,10 +151,12 @@
 | Feature | Description | Files |
 |---|---|---|
 | Draw a Route | Tangent points on the map (right-click or tap), dragged later; insert and remove points. A radius per point; if curves do not fit, the largest possible radius is given. Calculated in UTM, in RD New in the Netherlands. | `route-design.js`, `ui-route-section.js`, `route-geometry.js` |
+| Suggested Radii | “Suggest radii” in the Axis tab sets every radius from speed, side friction, crossfall, vehicles and the room between the points, with the reason per point; too tight curves are marked with the possible speed. Undo. Assumptions are editable, no check against a standard. | `route-design.js`, `route-geometry.js` |
 | Gradient | Starts along the smoothed terrain within the largest grade; grade points with station, height and vertical curve radius in a table. | `route-design.js`, `route-geometry.js` |
 | Cross-section | Widths, crossfall (crown or one way), pavement depth, cut and fill slopes. One section for the whole route. | `route-design.js`, `route-earthworks.js` |
 | Earthworks | Cut, fill, surplus or missing volume, greatest cut and fill on the axis; warnings with stations (tight curves, overlapping slopes, missing heights). Height sources as in the site analysis. Concept study, not for construction. | `route-design.js`, `route-earthworks.js` |
 | Elevation View | Gradient over the terrain with cut and fill, mass curve below; grade points are dragged with live volumes, the pointer shows the station on the map. Phones: view only. | `route-profile.js` |
+| Cross-section View | Terrain, formation level, slopes, pavement and areas of cut and fill at one station, same scale in both directions; follows the pointer in the elevation view or a typed station, shown as a line on the map. | `route-section-view.js`, `route-earthworks.js` |
 | Haulage | Balanced stretches of the mass curve with volume, direction and average haul, and where earth is left over or missing. | `route-earthworks.js`, `route-design.js`, `route-profile.js` |
 | Volumes per Section | Table with cut, fill and mass curve in even steps along the route. | `route-design.js`, `route-earthworks.js` |
 | Checks | `node tools/route-check.js` compares the calculation with cases of known result. | `tools/route-check.js` |
@@ -568,6 +570,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `route-earthworks.js` | Cross-section, cut and fill along a route, pure calculation |
 | `route-design.js` | Panel “Route”: drawing, terrain heights, result in panel and map |
 | `route-profile.js` | Elevation view of a route: gradient, mass curve, dragging grade points |
+| `route-section-view.js` | Cross-section of a route at one station |
 | `ui-route-section.js` | Markup of the “Route” section |
 | `clipping.js` | Polygon and rectangle clipping masks |
 | `pointcloud.js` | Point cloud detection, EDL, color modes, rendering presets |

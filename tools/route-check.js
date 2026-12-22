@@ -320,6 +320,86 @@ title('9c Transport: Ausgleich und Förderweite aus der Massenlinie');
   rel('Trasse aus Fall 6: Rest = Ende der Massenlinie [m³]', base.slices.at(-1).mass, h.end, 1e-9);
 }
 
+// ---------------------------------------------------------------- 9d
+title('9d Querschnitt: gezeichnete Flächen gegen Handrechnung und Massenrechnung');
+{
+  const make = (axis, prof, sec, terrain, opts) => {
+    const grid = E.layout(axis, sec, opts), T = Float64Array.from(grid.x, (x, i) => terrain(x, grid.y[i], i, grid));
+    const res = E.compute(grid, prof, sec, T);
+    return { grid, res, at: s => E.sectionAt(grid, res, sec, T, s), T };
+  };
+  const kinks = cs => cs.pts.filter((p, i) => i && i < cs.pts.length - 1 && Math.abs((p.r - cs.pts[i - 1].r) / (p.q - cs.pts[i - 1].q) - (cs.pts[i + 1].r - p.r) / (cs.pts[i + 1].q - p.q)) > 1e-6).map(p => `${p.q.toFixed(3)}/${p.r.toFixed(3)}`).join(' ');
+  const axis = straight(60);
+  // dam 1.7 m high, 2 m to both sides, 1:2
+  let m = make(axis, level(axis, 301.7), section({}), () => 300);
+  same('Damm: Knickpunkte q/z', '-5.400/300.000 -2.000/301.700 2.000/301.700 5.400/300.000', kinks(m.at(30)));
+  rel('Damm: Fläche [m²]', 4 * 1.7 + 2 * 1.7 * 1.7, m.at(30).fillArea, 1e-9);
+  abs('Station 30: nächste Scheibe [m]', 30, m.at(30).s, 0.5 + 1e-9, 'm');
+  // terrain falls 1:5 to the right through the axis: cut left (1:1.5), fill
+  // right (1:2). Feet: 2 + 0.4/(1/1.5 − 1/5) and 2 + 0.4/(1/2 − 1/5)
+  m = make(axis, level(axis, 300), section({}), (x, y, i, g) => 300 - g.q[i % g.nq] / 5);
+  same('Hanganschnitt: Knickpunkte q/z', `${(-2 - 0.4 / (2 / 3 - 0.2)).toFixed(3)}/300.571 -2.000/300.000 2.000/300.000 ${(2 + 0.4 / 0.3).toFixed(3)}/299.333`, kinks(m.at(30)));
+  rel('Hanganschnitt: Abtrag [m²]', 0.4 * (2 + 0.4 / (2 / 3 - 0.2)) / 2, m.at(30).cutArea, 1e-6);
+  rel('Hanganschnitt: Auftrag [m²]', 0.4 * (2 + 0.4 / 0.3) / 2, m.at(30).fillArea, 1e-6);
+  // every slice of the winding route, and a bend whose slopes pass its centre
+  const worst = q => q.res.slices.reduce((w, sl) => { const c = q.at(sl.s); return Math.max(w, Math.abs(c.cutArea - sl.cutArea), Math.abs(c.fillArea - sl.fillArea)); }, 0);
+  abs('Trasse aus Fall 6, alle Scheiben [m²]', 0, worst(make(wavy, wavyZ, wavySec, hilly, { band: 25 })), 1e-9, 'm²');
+  const tight = bend(8, 1.2, 40), cl = make(tight, level(tight, 306), section({}), () => 300);
+  same('enge Kurve: Mittelpunkt überschritten', true, cl.res.slices.some(s => s.clipped));
+  abs('enge Kurve, alle Scheiben [m²]', 0, worst(cl), 1e-9, 'm²');
+}
+
+// ---------------------------------------------------------------- 9e
+title('9e Radien vorschlagen');
+{
+  const o = { speed: 30, friction: 0.15, crossfall: 0.03, crossfallType: 'oneway', vehicle: 15, deviation: 2 };
+  const text = l => l.filter(Boolean).map(s => `${s.r} ${s.reason}${s.other === null ? '' : s.other + 1}`).join(', ');
+  const corner = (deg, a, b, sign = 1) => { const d = deg * Math.PI / 180 * sign; return [{ x: 0, y: 0 }, { x: 0, y: a }, { x: b * Math.sin(d), y: a + b * Math.cos(d) }]; };
+  // 900 / (127 · 0.18) = 39.4 with the fall to the inside, 900 / (127 · 0.12) = 59.1 to the outside
+  same('90° rechts, Gefälle nach innen', '40 speed', text(G.suggestRadii(corner(90, 100, 100), o)));
+  same('90° links, Gefälle nach außen', '60 speed', text(G.suggestRadii(corner(90, 100, 100, -1), o)));
+  same('Dachprofil: immer außen', '60 speed', text(G.suggestRadii(corner(90, 100, 100), { ...o, crossfallType: 'crown' })));
+  same('10 km/h: Fahrzeug maßgebend', '15 vehicle', text(G.suggestRadii(corner(90, 100, 100), { ...o, speed: 10 })));
+  // 2 / (1/cos 10° − 1) = 129.6
+  same('20°: 2 m Abstand zum Knickpunkt', '125 deviation', text(G.suggestRadii(corner(20, 100, 100), o)));
+  same('1°: Obergrenze', '1000 max', text(G.suggestRadii(corner(1, 100, 100), o)));
+  same('gerade', '40 straight', text(G.suggestRadii(corner(0, 100, 100), o)));
+  // 20° with a leg of 20 m: 20 / tan 10° = 113.4
+  same('20°, Schenkel 20 m', '110 leg1', text(G.suggestRadii(corner(20, 20, 100), o)));
+  const tight = G.suggestRadii(corner(90, 100, 25), o);
+  same('90°, Schenkel 25 m: zu eng', '25 tight3', text(tight));
+  abs('  mögliche Geschwindigkeit, √(127·0,18·25) [km/h]', Math.sqrt(127 * 0.18 * 25), tight[1].speed, 1e-9, 'km/h');
+  // two right angles 60 m apart: 30 m each; 100 m apart: both 40, enough room
+  const zed = m => [{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: m, y: 100 }, { x: m, y: 0 }];
+  same('zwei Kurven, 60 m dazwischen', '30 tight3, 30 tight2', text(G.suggestRadii(zed(60), o)));
+  same('zwei Kurven, 100 m dazwischen', '40 speed, 40 speed', text(G.suggestRadii(zed(100), o)));
+  let err = '';
+  try { G.suggestRadii(corner(90, 100, 100), { ...o, crossfallType: 'crown', crossfall: 0.15 }); } catch (e) { err = 'Fehler'; }
+  same('Querneigung = Reibung', 'Fehler', err);
+
+  // 2000 random lines: always a valid axis; below the smallest radius only
+  // when marked and then without room left on one leg
+  let seed = 11, bad = 0, small = 0, room = 0, tights = 0;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 2000; k++) {
+    const p = [{ x: X0, y: Y0 }];
+    let az = rnd() * 6;
+    for (let i = 0; i < 7; i++) { const l = 10 + rnd() * 150, q = p.at(-1); az += (rnd() - 0.5) * 4; p.push({ x: q.x + l * Math.sin(az), y: q.y + l * Math.cos(az) }); }
+    const s = G.suggestRadii(p, o), pts = p.map((q, i) => ({ ...q, r: s[i] ? s[i].r : 0 }));
+    const errors = q => G.buildAxis(q).errors.length;
+    if (errors(pts)) bad++;
+    s.forEach((v, i) => {
+      if (!v) return;
+      if ((v.r < v.min) !== (v.reason === 'tight')) small++;
+      if (v.reason === 'tight') { tights++; if (!errors(pts.map((q, j) => j === i ? { ...q, r: v.r + 0.25 } : q)) && s[i - 1]?.reason !== 'tight' && s[i + 1]?.reason !== 'tight') room++; }
+    });
+  }
+  same('2000 Zufallslinien: ungültige Achsen', 0, bad);
+  same('  unter Mindestradius ohne Kennzeichen', 0, small);
+  same('  gekennzeichnet, obwohl noch Platz ist', 0, room);
+  same('  enge Kurven kommen vor', true, tights > 100);
+}
+
 // ---------------------------------------------------------------- 10
 title('10 Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
 {

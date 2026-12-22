@@ -274,6 +274,52 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     return res;
   }
 
+  // One cross-section for drawing, from the slice nearest to station s:
+  // pts = [{ q, t, r }] with terrain t and design r (terrain outside the
+  // earthworks), both straight between the points. Points are added where a
+  // slope meets the terrain and where cut turns into fill, so the areas equal
+  // those of the slice. t, r = NaN where heights are missing.
+  function sectionAt(grid, result, sec, T, s) {
+    var lo = 0, hi = grid.slices.length - 1;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (s > grid.slices[mid].s1) lo = mid + 1; else hi = mid; }
+    var sl = result.slices[lo], first = lo * grid.nq, z = sl.z, centre = sl.k ? 1 / sl.k : Infinity;
+    var PL = z + formationOffset(sec, -sec.left), PR = z + formationOffset(sec, sec.right);
+    // lowest and highest design level at offset v
+    function limits(v) {
+      if (v >= -sec.left && v <= sec.right) { var p = z + formationOffset(sec, v); return [p, p]; }
+      var P = v < 0 ? PL : PR, d = v < 0 ? -sec.left - v : v - sec.right;
+      return [P - d / sec.slopeFill, P + d / sec.slopeCut];
+    }
+    function point(v, t) {
+      var l = limits(v);
+      return { q: v, t: t, r: isFinite(t) ? Math.min(Math.max(t, l[0]), l[1]) : NaN };
+    }
+    var pts = [], missing = false;
+    for (var j = 0; j < grid.nq; j++) {
+      var q = grid.q[j], t = T[first + j];
+      if (!isFinite(t)) missing = true;
+      if (j && isFinite(t) && isFinite(T[first + j - 1])) {
+        var qa = grid.q[j - 1], ta = T[first + j - 1], la = limits(qa), lb = limits(q), at = [];
+        [0, 1].forEach(function(n) {
+          var fa = ta - la[n], fb = t - lb[n];
+          if (fa * fb < 0) at.push(fa / (fa - fb));
+        });
+        if (isFinite(centre) && (centre - qa) * (centre - q) < 0) at.push((centre - qa) / (q - qa));
+        at.sort(function(a, b) { return a - b; }).forEach(function(m) { pts.push(point(qa + m * (q - qa), ta + m * (t - ta))); });
+      }
+      pts.push(point(q, t));
+    }
+    // nothing is built beyond the centre of the curve
+    if (isFinite(centre)) pts = pts.filter(function(p) { return sl.k > 0 ? p.q <= centre + 1e-9 : p.q >= centre - 1e-9; });
+    var cut = 0, fill = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var a = pts[i - 1], b = pts[i], area = (a.t - a.r + b.t - b.r) / 2 * (b.q - a.q);
+      if (area > 0) cut += area; else if (area < 0) fill -= area;
+    }
+    return { index: lo, s: sl.s, z: z, x: sl.x, y: sl.y, az: sl.az, pts: pts, cutArea: cut, fillArea: fill,
+             qLeft: sl.qLeft, qRight: sl.qRight, clipped: sl.clipped, missing: missing };
+  }
+
   // Volumes per section of the route: [{ s0, s1, cut, fill, mass }], mass at
   // s1. Slices that cross a boundary are divided by length.
   function byStation(result, step) {
@@ -355,7 +401,7 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     return haulage([{ s: result.slices[0].s0, m: 0 }].concat(result.slices.map(function(x) { return { s: x.s1, m: x.mass }; })));
   }
 
-  return { haul: haul, haulage: haulage, byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
+  return { sectionAt: sectionAt, haul: haul, haulage: haulage, byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
 })(typeof require === 'function' ? require('./route-geometry.js') : ROUTE_GEOMETRY);
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ROUTE_EARTHWORKS;

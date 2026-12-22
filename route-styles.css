@@ -68,6 +68,23 @@
 .rd-table .rd-bad { color: var(--warning); }
 
 .rd-table td { white-space: nowrap; }
+
+/* Why a radius was suggested, below its row */
+.rd-table .rd-reason td {
+  padding-top: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: left;
+  white-space: normal;
+}
+.rd-table .rd-reason.rd-bad td { color: var(--warning); }
+
+.rd-suggest {
+  display: flex;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+}
+.rd-suggest .modern-btn { flex: 1; }
 .rd-table .rd-actions { width: 1%; }
 
 .rd-actions .sa-icon-btn {
@@ -192,4 +209,27 @@
 /* Keeps clear of the Route panel at the left */
 @media (min-width: 721px) {
   .rd-view { bottom: 72px; }
+}
+
+/* ---- Cross-section (route-section-view.js) ---- */
+
+.rd-section-view {
+  width: min(480px, calc(100vw - 32px));
+  top: 56px;
+  bottom: auto;
+}
+
+.rd-section-view .rd-station-input {
+  width: 84px;
+  flex: none;
+  text-align: right;
+}
+
+.rd-section-pavement { fill: #9aa0a6; }
+.rd-sw-pavement { background: #9aa0a6; }
+
+@media (max-width: 720px) {
+  .rd-section-view .sa-profile-title { display: none; }
+  .rd-section-view .sa-profile-header { justify-content: flex-end; }
+  .rd-section-view .sa-profile-header > svg { margin-right: auto; }
 }
