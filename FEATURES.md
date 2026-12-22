@@ -129,6 +129,7 @@
 | Height grid | 0.5–10 m cells, at most 250 000 per site (coarsened automatically with a note), sampled in blocks with progress and Cancel. Statistics: min / median / max height, mean slope, share steeper than 15°. | `site-analysis.js` |
 | Terrain export (LandXML) | The sampled existing terrain of the site (area plus one grid cell) as a LandXML 1.2 TIN, e.g. as existing ground in Civil 3D: UTM/ETRS89 with EPSG, orthometric heights, source and attribution in the surface description. Not offered for Google 3D Tiles (surface model with buildings and trees). Note in the card above 100 000 points (≈ 130 bytes per point, at most ≈ 32 MB at 250 000 cells). | `site-analysis.js` |
 | Terrain export (DXF) | The existing terrain for plain AutoCAD, one DXF R12 file with layers: site outline, minor and major contours as polylines at their elevation (interval as set in the card), heights as text, terrain surface as 3DFACE, and a text block with EPSG, height datum, units and source. UTM/ETRS89 in metres. The surface can be switched off; it is thinned to the resolution of the source data and to about 50 000 triangles. Not offered for Google 3D Tiles. | `site-analysis-dxf.js` |
+| Export in RD New (Netherlands) | Sites in the Netherlands: LandXML and DXF exports (terrain, terrain with planum, planum and slopes) in Amersfoort / RD New (EPSG:28992) instead of UTM, chosen in the Export tab and remembered in the browser. Official RDNAPTRANS2018 grid. Heights are labelled "about NAP": the Mapterhorn terrain contains trees, roofs and coarse data in places. | `site-analysis-rd.js`, `projected-coords.js` |
 | Contours | Marching squares on the grid, interval auto or 0.25–100 m, every 5th line bold and labelled, cut at the site boundary, ground polylines on terrain and 3D Tiles. Export GeoJSON (height as Z). | `site-analysis.js` |
 | Slope / Aspect | Horn method; slope in 8 classes (0–2 … > 45°), aspect in 8 directions + flat (< 2°) with an aspect rose. Canvas rasters on ground rectangles with opacity and legend. Export PNG with legend. | `site-analysis.js`, `site-analysis-styles.css` |
 | Cut & fill | Balanced grade level (cut = fill, bisection) or a fixed level; cut red, fill blue by depth; volumes, swell factor, connected regions with area and volume (click flies there). Export CSV (`;`, decimal comma) and PNG. | `site-analysis.js` |
@@ -535,6 +536,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `site-analysis-dxf.js` | DXF export of a site: outline, contours, heights, terrain surface |
 | `site-analysis-plot.js` | Checks gradings against a site marked as plot boundary |
 | `site-analysis-planned.js` | Export of a site with its gradings built in (LandXML, DXF) |
+| `site-analysis-rd.js` | RD New (EPSG:28992) for the site exports in the Netherlands |
 | `clipping.js` | Polygon and rectangle clipping masks |
 | `pointcloud.js` | Point cloud detection, EDL, color modes, rendering presets |
 | `z-offset.js` | Per-asset vertical offset system |
@@ -572,7 +574,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `iot.js` | Pegelonline IoT live module — water level, temperature markers |
 | `geoid.js` | Geoid undulation (GCG2016 in Germany, EGM96 elsewhere) for heights above sea level |
 | `geoid_terrain.js` | EGM2008 geoid as 3D terrain visualisation |
-| `projected-coords.js` | UTM and Gauß-Krüger coordinates |
+| `projected-coords.js` | UTM, Gauß-Krüger and RD New coordinates |
 | `measurement-store.js` | Measurement persistence in Firestore |
 | `clipping-planes.js` | Per-asset axis-aligned clipping planes (X/Y/Z) |
 | `sequencing.js` | Construction sequencing (4D BIM) — stage animation |

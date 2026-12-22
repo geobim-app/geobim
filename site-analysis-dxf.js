@@ -236,7 +236,7 @@
 
   // { text, contours, faces, tinCell, epsg }
   async function build(site, withTin) {
-    var g = site.grid, proj = await kit.utmProjector(site);
+    var g = site.grid, proj = await kit.projector(site);
     var contours = kit.computeContours(site);
     var o = outline(site, proj), body = [];
     polyline(body, 'SITE_BOUNDARY', o.ring, true, 0);
@@ -281,7 +281,7 @@
     var surface = kit.isSurfaceModel(site.grid);
     return { group: 'existing', buttons: kit.exportBtn('terrain-dxf', site, 'drafting-compass', 'DXF',
       surface ? 'Google 3D Tiles are a surface model with buildings and trees — analyze with Mapterhorn to export a DGM'
-              : 'Contours with heights, site outline and terrain surface on separate layers, UTM in metres, e.g. for AutoCAD', surface || !!SA.job) };
+              : 'Contours with heights, site outline and terrain surface on separate layers, in metres, e.g. for AutoCAD', surface || !!SA.job) };
   });
 
   SA.exportItems.push(function(site) {
