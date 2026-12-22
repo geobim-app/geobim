@@ -151,6 +151,7 @@
 | Feature | Description | Files |
 |---|---|---|
 | Draw a Route | Tangent points on the map (right-click or tap), dragged later; insert and remove points. A radius per point; if curves do not fit, the largest possible radius is given. Calculated in UTM, in RD New in the Netherlands. | `route-design.js`, `ui-route-section.js`, `route-geometry.js` |
+| Trace a Track | “Trace track”: points along an existing track or a rough line become straights and curves with even radii, as few as an adjustable distance allows (starts at 1 m). Shows the largest distance to the traced points, also after changes by hand; saved with the route. | `route-trace.js`, `route-design.js` |
 | Suggested Radii | “Suggest radii” in the Axis tab sets every radius from speed, side friction, crossfall, vehicles and the room between the points, with the reason per point; too tight curves are marked with the possible speed. Undo. Assumptions are editable, no check against a standard. | `route-design.js`, `route-geometry.js` |
 | Gradient | Starts along the smoothed terrain within the largest grade; grade points with station, height and vertical curve radius in a table. | `route-design.js`, `route-geometry.js` |
 | Cross-section | Widths, crossfall (crown or one way), pavement depth, cut and fill slopes. Passing places and other stretches get their own widths and slopes from station to station, with an even transition. | `route-design.js`, `route-earthworks.js` |
@@ -573,6 +574,7 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `route-profile.js` | Elevation view of a route: gradient, mass curve, dragging grade points |
 | `route-section-view.js` | Cross-section of a route at one station |
 | `route-terrain.js` | Routes in the 3D terrain: changed terrain and road surface |
+| `route-trace.js` | Fits straights and curves to a traced line |
 | `route-ifc.js` | Writes a route as IFC 4.3 alignment |
 | `route-export.js` | Exports a route as LandXML, DXF and CSV |
 | `route-scenes.js` | Saves routes with scenes and restores them |
