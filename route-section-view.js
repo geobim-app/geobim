@@ -134,7 +134,7 @@
     var near = pts.filter(function(p) { return p.q >= q0 - 1 && p.q <= q1 + 1; });
     function surface(q) { return cs.z + EARTH.formationOffset(sec, q) + sec.pavement; }
     var zs = [cs.z];
-    near.forEach(function(p) { zs.push(p.t, p.r); });
+    near.forEach(function(p) { zs.push(p.t + cs.topsoil, p.r); });
     var z0 = Math.min.apply(null, zs) - 0.5, z1 = Math.max.apply(null, zs) + 0.5;
     // one scale for both directions; the free direction shows more
     var f = Math.min(wide / (q1 - q0), H_PLOT / (z1 - z0)), midQ = (q0 + q1) / 2, midZ = (z0 + z1) / 2;
@@ -163,6 +163,11 @@
     var plot = el('g', { 'clip-path': 'url(#rdSectionClip)' }, svg);
     el('path', { d: areas(cs.pts, 1, X, Y), class: 'rd-view-cut' }, plot);
     el('path', { d: areas(cs.pts, -1, X, Y), class: 'rd-view-fill' }, plot);
+    // topsoil that is stripped
+    if (cs.topsoil > 0) {
+      var strip = pts.filter(function(p) { return p.q >= cs.qLeft - 1e-9 && p.q <= cs.qRight + 1e-9; });
+      el('path', { d: path(strip.map(function(p) { return [X(p.q), Y(p.t + cs.topsoil)]; }).concat(strip.slice().reverse().map(function(p) { return [X(p.q), Y(p.t)]; }))) + 'Z', class: 'rd-section-topsoil' }, plot);
+    }
     var stops = [-sec.left, 0, sec.right];
     if (sec.pavement > 0) {
       el('path', { d: path(stops.map(function(q) { return [X(q), Y(surface(q))]; }).concat(stops.slice().reverse().map(function(q) { return [X(q), Y(surface(q) - sec.pavement)]; }))) + 'Z', class: 'rd-section-pavement' }, plot);
@@ -171,7 +176,7 @@
     var d = '', gap = true;
     cs.pts.forEach(function(p) {
       if (!isFinite(p.t)) { gap = true; return; }
-      d += (gap ? 'M' : 'L') + X(p.q).toFixed(1) + ',' + Y(p.t).toFixed(1);
+      d += (gap ? 'M' : 'L') + X(p.q).toFixed(1) + ',' + Y(p.t + cs.topsoil).toFixed(1);
       gap = false;
     });
     el('path', { d: d, class: 'sa-chart-line sa-chart-line-existing' }, plot);
@@ -183,7 +188,7 @@
     byId('rdSectionStats').innerHTML =
       '<span><b>' + num(cs.cutArea, 1) + ' m²</b> cut</span><span><b>' + num(cs.fillArea, 1) + ' m²</b> fill</span>' +
       '<span class="sa-profile-legend"><span class="sa-key"></span>formation <span class="sa-key sa-key-existing"></span>terrain' +
-      (sec.pavement > 0 ? ' <span class="sa-sw rd-sw-pavement"></span>pavement' : '') + '</span>';
+      (sec.pavement > 0 ? ' <span class="sa-sw rd-sw-pavement"></span>pavement' : '') + (cs.topsoil > 0 ? ' <span class="sa-sw rd-sw-topsoil"></span>topsoil' : '') + '</span>';
     summary();
     RD.markSection(route, cs);
   }
@@ -204,7 +209,7 @@
     chart.cursor.setAttribute('x1', chart.X(q));
     chart.cursor.setAttribute('x2', chart.X(q));
     chart.cursor.classList.remove('hidden');
-    byId('rdSectionReadout').textContent = num(Math.abs(q), 1) + ' m ' + (q < 0 ? 'left' : 'right') + ' · terrain ' + num(t, 2) + ' m' +
+    byId('rdSectionReadout').textContent = num(Math.abs(q), 1) + ' m ' + (q < 0 ? 'left' : 'right') + ' · terrain ' + num(t + cs.topsoil, 2) + ' m' +
       (Math.abs(dh) > 0.005 ? ' · design ' + num(z, 2) + ' m · ' + (dh > 0 ? 'cut ' : 'fill ') + num(Math.abs(dh), 2) + ' m' : ' · unchanged');
   }
 

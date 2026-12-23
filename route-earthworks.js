@@ -29,6 +29,15 @@
 // values hold between the stations from and to and change evenly over the
 // length taper before and after. Parts must not overlap, tapers included.
 //
+// Ditch: V-shaped beside the formation, ditchWidth wide and ditchDepth below
+// its edge in the middle, on the sides chosen with ditch. It is only built
+// where that side lies in cut, i.e. where the terrain at the outer edge of the
+// ditch is above the edge of the formation. The slopes start behind it.
+//
+// Topsoil: stripped with a constant thickness over the width of the
+// earthworks and reported on its own (topsoil, m³). Cut and fill count from
+// the stripped terrain; the topsoil is in neither of them nor in the mass curve.
+//
 // Volumes: V = Σ (T − R)·(1 − k·q)·ds·dq, k = curvature, so curves need no
 // separate correction. Slices of about 1 m, evaluated at their middle; they
 // never run across two elements of the axis. Across the axis the terrain is
@@ -37,8 +46,8 @@
 // terrain. Beyond the centre of a curve (k·q ≥ 1) sections would overlap; that
 // part is left out and reported.
 //
-// Volumes are in-place volumes, cut and fill > 0. Topsoil and pavement are not
-// listed separately. Concept study, not for construction.
+// Volumes are in-place volumes, cut and fill > 0. The pavement is not listed
+// separately. Concept study, not for construction.
 // ===============================
 'use strict';
 
@@ -54,7 +63,10 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     crossfall: 0.03,             // decimal; 'oneway': > 0 falls to the right
     crossfallType: 'crown',      // 'crown' | 'oneway'
     pavement: 0.4,               // m from the gradient down to the formation level
-    slopeCut: 1.5, slopeFill: 2
+    slopeCut: 1.5, slopeFill: 2,
+    ditch: 'none',               // in cut: 'none' | 'both' | 'left' | 'right'
+    ditchWidth: 1, ditchDepth: 0.3,      // m
+    topsoil: 0                   // m stripped before the earthworks
   };
   var GRID = { ds: 1, dq: 0.5, band: 20 };     // m; band = width sampled beyond each edge
 
@@ -64,6 +76,11 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     var bad = [];
     ['left', 'right', 'pavement'].forEach(function(k) { if (!(isFinite(sec[k]) && sec[k] >= 0)) bad.push(k); });
     ['slopeCut', 'slopeFill'].forEach(function(k) { if (!(isFinite(sec[k]) && sec[k] > 0)) bad.push(k); });
+    if (sec.topsoil !== undefined && !(isFinite(sec.topsoil) && sec.topsoil >= 0)) bad.push('topsoil');
+    if (['none', 'both', 'left', 'right', undefined].indexOf(sec.ditch) < 0) bad.push('ditch');
+    else if (sec.ditch && sec.ditch !== 'none') {
+      ['ditchWidth', 'ditchDepth'].forEach(function(k) { if (!(isFinite(sec[k]) && sec[k] > 0)) bad.push(k); });
+    }
     if (!isFinite(sec.crossfall)) bad.push('crossfall');
     if (sec.crossfallType !== 'crown' && sec.crossfallType !== 'oneway') bad.push('crossfallType');
     if (!bad.length && !(sec.left + sec.right > 0)) bad.push('left', 'right');
@@ -107,9 +124,12 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     }, { left: sec.left, right: sec.right });
   }
 
+  // Width of the ditch on a side ('left' | 'right'), 0 = none planned there
+  function ditchWidth(sec, side) { return sec.ditch === 'both' || sec.ditch === side ? sec.ditchWidth : 0; }
+
   // What the sample points depend on
   function widthKey(sec) {
-    return JSON.stringify([sec.left, sec.right, (sec.parts || []).map(function(p) { return [p.from, p.to, p.taper, p.left, p.right]; })]);
+    return JSON.stringify([sec.left, sec.right, ditchWidth(sec, 'left'), ditchWidth(sec, 'right'), (sec.parts || []).map(function(p) { return [p.from, p.to, p.taper, p.left, p.right]; })]);
   }
 
   // Formation level relative to the gradient, between the edges
@@ -117,16 +137,39 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     return -sec.pavement - sec.crossfall * (sec.crossfallType === 'crown' ? Math.abs(q) : q);
   }
 
+  // Lowest and highest design level at offset q, z: gradient. Both are the same
+  // on the formation and in a ditch. ditch: { left, right }, true where one is
+  // built at this station
+  function limits(sec, z, q, ditch) {
+    if (q >= -sec.left && q <= sec.right) { var p = z + formationOffset(sec, q); return [p, p]; }
+    var side = q < 0 ? 'left' : 'right', P = z + formationOffset(sec, q < 0 ? -sec.left : sec.right), d = q < 0 ? -sec.left - q : q - sec.right;
+    if (ditch && ditch[side]) {
+      var w = ditchWidth(sec, side);
+      if (d <= w) { var b = P - sec.ditchDepth * (1 - Math.abs(2 * d / w - 1)); return [b, b]; }
+      d -= w;
+    }
+    return [P - d / sec.slopeFill, P + d / sec.slopeCut];
+  }
+
+  // Sides with a ditch in one cross-section. at(q): stripped terrain there
+  function ditchesAt(sec, z, at) {
+    var out = { left: false, right: false }, l = ditchWidth(sec, 'left'), r = ditchWidth(sec, 'right');
+    if (l) out.left = at(-sec.left - l) > z + formationOffset(sec, -sec.left) + EPS_H;
+    if (r) out.right = at(sec.right + r) > z + formationOffset(sec, sec.right) + EPS_H;
+    return out;
+  }
+
   // ===============================
   // GRID ALONG THE AXIS
   // ===============================
 
-  // Offsets of the sample points: both edges and the axis are always among
-  // them, the spacing in between is at most dq. wide: largest widths, so every
-  // slice has the same number of points
+  // Offsets of the sample points: both edges, the axis and the middle and outer
+  // edge of a ditch are always among them, the spacing in between is at most
+  // dq. wide: largest widths, so every slice has the same number of points
   function offsets(sec, dq, band, wide) {
-    var most = [band, wide.left, wide.right, band];
-    var stops = [-sec.left - band, -sec.left, 0, sec.right, sec.right + band], q = [stops[0]];
+    var l = ditchWidth(sec, 'left'), r = ditchWidth(sec, 'right');
+    var most = [band].concat(l ? [l / 2, l / 2] : [], [wide.left, wide.right], r ? [r / 2, r / 2] : [], [band]);
+    var stops = [-sec.left - l - band].concat(l ? [-sec.left - l, -sec.left - l / 2] : [], [-sec.left, 0, sec.right], r ? [sec.right + r / 2, sec.right + r] : [], [sec.right + r + band]), q = [stops[0]];
     for (var i = 1; i < stops.length; i++) {
       var w = stops[i] - stops[i - 1], n = Math.ceil(most[i - 1] / dq - 1e-9);
       for (var j = 1; j <= n; j++) q.push(j === n ? stops[i] : stops[i - 1] + w * j / n);
@@ -164,7 +207,7 @@ var ROUTE_EARTHWORKS = (function(GEO) {
       for (var j = 0; j < nq; j++) { x[i * nq + j] = sl.x + sl.q[j] * cos; y[i * nq + j] = sl.y - sl.q[j] * sin; }
     });
     return { axis: axis, q: q, nq: nq, slices: slices, x: x, y: y,
-             mid: Math.ceil(o.band / o.dq - 1e-9) + Math.ceil(wide.left / o.dq - 1e-9), widths: widthKey(section), band: o.band, ds: o.ds, dq: o.dq };
+             mid: Math.ceil(o.band / o.dq - 1e-9) + 2 * Math.ceil(ditchWidth(section, 'left') / 2 / o.dq - 1e-9) + Math.ceil(wide.left / o.dq - 1e-9), widths: widthKey(section), band: o.band, ds: o.ds, dq: o.dq };
   }
 
   // ===============================
@@ -185,7 +228,16 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     if (qb > sum.max) sum.max = qb;
   }
 
-  // One cross-section. T: heights at all offsets of the grid, z: gradient,
+  // Height at offset v of a cross-section, straight between its points
+  function heightAt(q, T, first, v) {
+    var j = 0;
+    while (j < q.length - 2 && q[j + 1] < v - 1e-9) j++;
+    var a = T[first + j], b = T[first + j + 1];
+    return q[j + 1] > q[j] ? a + (b - a) * Math.min(1, (v - q[j]) / (q[j + 1] - q[j])) : b;
+  }
+
+  // One cross-section. T: heights at all offsets of the grid, still with the
+  // topsoil, z: gradient,
   // k: curvature. Returns areas, moments and what had to be left out.
   function crossSection(grid, q, sec, T, first, z, k) {
     var out = {
@@ -193,22 +245,33 @@ var ROUTE_EARTHWORKS = (function(GEO) {
       fill: { area: 0, moment: 0, min: Infinity, max: -Infinity },
       clipped: false, missing: false, bandLeft: false, bandRight: false
     };
-    var PL = z + formationOffset(sec, -sec.left), PR = z + formationOffset(sec, sec.right);
-    var centre = k ? 1 / k : Infinity;
+    var centre = k ? 1 / k : Infinity, strip = sec.topsoil || 0;
+    out.ditch = ditchesAt(sec, z, function(v) { return heightAt(q, T, first, v) - strip; });
 
     // T − R at offset v: above > 0 in cut, below > 0 in fill, both linear
-    // within a cell
+    // within a cell. The levels are those of limits(), written out as this runs
+    // for every point of every variant
+    var PL = z + formationOffset(sec, -sec.left), PR = z + formationOffset(sec, sec.right);
+    var wl = out.ditch.left ? ditchWidth(sec, 'left') : 0, wr = out.ditch.right ? ditchWidth(sec, 'right') : 0;
     function diff(t, v) {
+      var p;
       if (v >= -sec.left && v <= sec.right) {
-        var p = z + formationOffset(sec, v);
+        p = z + formationOffset(sec, v);
         return { above: t - p, below: p - t };
       }
-      var P = v < 0 ? PL : PR, d = v < 0 ? -sec.left - v : v - sec.right;
+      var P = v < 0 ? PL : PR, d = v < 0 ? -sec.left - v : v - sec.right, w = v < 0 ? wl : wr;
+      if (w > 0) {
+        if (d <= w) {
+          p = P - sec.ditchDepth * (1 - Math.abs(2 * d / w - 1));
+          return { above: t - p, below: p - t };
+        }
+        d -= w;
+      }
       return { above: t - (P + d / sec.slopeCut), below: P - d / sec.slopeFill - t };
     }
 
     for (var j = 0; j + 1 < grid.nq; j++) {
-      var qa = q[j], qb = q[j + 1], ta = T[first + j], tb = T[first + j + 1];
+      var qa = q[j], qb = q[j + 1], ta = T[first + j] - strip, tb = T[first + j + 1] - strip;
       if (!isFinite(ta) || !isFinite(tb)) { out.missing = true; continue; }
       var a = diff(ta, qa), b = diff(tb, qb);
       // beyond the centre of the curve: leave out, or cut the cell there
@@ -289,7 +352,8 @@ var ROUTE_EARTHWORKS = (function(GEO) {
   //
   // Per slice: stations s0 / s1 / s, gradient z, cutArea / fillArea (m²),
   // cut / fill (m³), qLeft / qRight (outer limits of the earthworks, at least
-  // the edges left / right) and mass (mass curve at s1: Σ cut·bulking − fill, > 0 surplus).
+  // the edges left / right), topsoil (m³), ditch ({ left, right }: built here)
+  // and mass (mass curve at s1: Σ cut·bulking − fill, > 0 surplus).
   // warnings: { code, ranges } with
   //   curve-clipped   earthworks beyond the centre of a curve were left out
   //   overlap         earthworks of two parts of the route overlap, count twice
@@ -304,7 +368,7 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     if (!profile.ok) throw new Error('The gradient is not valid');
     if (profile.start > axis.start + EPS_Q || profile.end < axis.end - EPS_Q) throw new Error('The gradient does not cover the whole axis');
 
-    var res = { cut: 0, fill: 0, net: 0, bulking: bulking, maxCut: 0, maxFill: 0, slices: [], warnings: [] };
+    var res = { cut: 0, fill: 0, net: 0, topsoil: 0, bulking: bulking, maxCut: 0, maxFill: 0, slices: [], warnings: [] };
     var mass = 0;
     grid.slices.forEach(function(g, i) {
       var z = GEO.gradientAt(profile, g.s).z, first = i * grid.nq, L = g.s1 - g.s0, sec = sectionFor(section, g.s);
@@ -313,15 +377,20 @@ var ROUTE_EARTHWORKS = (function(GEO) {
       mass += cut * bulking - fill;
       res.cut += cut;
       res.fill += fill;
+      // topsoil over the width of the earthworks, not beyond the centre of a curve
+      var qLeft = Math.min(-sec.left, cs.cut.min, cs.fill.min), qRight = Math.max(sec.right, cs.cut.max, cs.fill.max), strip = sec.topsoil || 0;
+      var ql = g.k < 0 ? Math.max(qLeft, 1 / g.k) : qLeft, qr = g.k > 0 ? Math.min(qRight, 1 / g.k) : qRight;
+      var topsoil = strip * (qr - ql - g.k * (qr * qr - ql * ql) / 2) * L;
+      res.topsoil += topsoil;
       // height of cut / fill at the axis
-      var axisT = T[first + grid.mid], h = axisT - z - formationOffset(sec, 0);
+      var axisT = T[first + grid.mid] - strip, h = axisT - z - formationOffset(sec, 0);
       if (h > res.maxCut) res.maxCut = h;
       if (-h > res.maxFill) res.maxFill = -h;
       res.slices.push({
         s0: g.s0, s1: g.s1, s: g.s, k: g.k, x: g.x, y: g.y, az: g.az, z: z,
         cutArea: cs.cut.area, fillArea: cs.fill.area, cut: cut, fill: fill, mass: mass,
         left: sec.left, right: sec.right,
-        qLeft: Math.min(-sec.left, cs.cut.min, cs.fill.min), qRight: Math.max(sec.right, cs.cut.max, cs.fill.max),
+        qLeft: qLeft, qRight: qRight, topsoil: topsoil, ditch: cs.ditch,
         clipped: cs.clipped, missing: cs.missing, bandHit: cs.bandLeft || cs.bandRight
       });
     });
@@ -338,28 +407,23 @@ var ROUTE_EARTHWORKS = (function(GEO) {
   // pts = [{ q, t, r }] with terrain t and design r (terrain outside the
   // earthworks), both straight between the points. Points are added where a
   // slope meets the terrain and where cut turns into fill, so the areas equal
-  // those of the slice. t, r = NaN where heights are missing.
+  // those of the slice. t is the terrain without the topsoil (topsoil: its
+  // thickness). t, r = NaN where heights are missing.
   function sectionAt(grid, result, section, T, s) {
     var lo = 0, hi = grid.slices.length - 1;
     while (lo < hi) { var mid = (lo + hi) >> 1; if (s > grid.slices[mid].s1) lo = mid + 1; else hi = mid; }
     var sl = result.slices[lo], sec = sectionFor(section, sl.s), qs = grid.slices[lo].q, first = lo * grid.nq, z = sl.z, centre = sl.k ? 1 / sl.k : Infinity;
-    var PL = z + formationOffset(sec, -sec.left), PR = z + formationOffset(sec, sec.right);
-    // lowest and highest design level at offset v
-    function limits(v) {
-      if (v >= -sec.left && v <= sec.right) { var p = z + formationOffset(sec, v); return [p, p]; }
-      var P = v < 0 ? PL : PR, d = v < 0 ? -sec.left - v : v - sec.right;
-      return [P - d / sec.slopeFill, P + d / sec.slopeCut];
-    }
+    var strip = sec.topsoil || 0;
     function point(v, t) {
-      var l = limits(v);
+      var l = limits(sec, z, v, sl.ditch);
       return { q: v, t: t, r: isFinite(t) ? Math.min(Math.max(t, l[0]), l[1]) : NaN };
     }
     var pts = [], missing = false;
     for (var j = 0; j < grid.nq; j++) {
-      var q = qs[j], t = T[first + j];
+      var q = qs[j], t = T[first + j] - strip;
       if (!isFinite(t)) missing = true;
       if (j && isFinite(t) && isFinite(T[first + j - 1])) {
-        var qa = qs[j - 1], ta = T[first + j - 1], la = limits(qa), lb = limits(q), at = [];
+        var qa = qs[j - 1], ta = T[first + j - 1] - strip, la = limits(sec, z, qa, sl.ditch), lb = limits(sec, z, q, sl.ditch), at = [];
         [0, 1].forEach(function(n) {
           var fa = ta - la[n], fb = t - lb[n];
           if (fa * fb < 0) at.push(fa / (fa - fb));
@@ -376,15 +440,15 @@ var ROUTE_EARTHWORKS = (function(GEO) {
       var a = pts[i - 1], b = pts[i], area = (a.t - a.r + b.t - b.r) / 2 * (b.q - a.q);
       if (area > 0) cut += area; else if (area < 0) fill -= area;
     }
-    return { index: lo, s: sl.s, z: z, x: sl.x, y: sl.y, az: sl.az, pts: pts, cutArea: cut, fillArea: fill,
+    return { index: lo, s: sl.s, z: z, x: sl.x, y: sl.y, az: sl.az, pts: pts, cutArea: cut, fillArea: fill, topsoil: strip,
              qLeft: sl.qLeft, qRight: sl.qRight, clipped: sl.clipped, missing: missing };
   }
 
-  // Design level at offset q of a cross-section, z: gradient, T: terrain there
-  function levelAt(sec, z, q, T) {
-    if (q >= -sec.left && q <= sec.right) return z + formationOffset(sec, q);
-    var P = z + formationOffset(sec, q < 0 ? -sec.left : sec.right), d = q < 0 ? -sec.left - q : q - sec.right;
-    return Math.min(Math.max(T, P - d / sec.slopeFill), P + d / sec.slopeCut);
+  // Design level at offset q of a cross-section, z: gradient, T: terrain there,
+  // ditch: of the slice at this station (result.slices[i].ditch)
+  function levelAt(sec, z, q, T, ditch) {
+    var l = limits(sec, z, q, ditch);
+    return Math.min(Math.max(T, l[0]), l[1]);
   }
 
   // The design as a function (x, y, T) → height, for changing a terrain model.
@@ -403,21 +467,22 @@ var ROUTE_EARTHWORKS = (function(GEO) {
       var lo = 0, hi = slices.length - 1;
       while (lo < hi) { var mid = (lo + hi) >> 1; if (w.s > slices[mid].s1) lo = mid + 1; else hi = mid; }
       if (q < slices[lo].qLeft - MARGIN || q > slices[lo].qRight + MARGIN) return T;
-      return levelAt(sectionFor(all, w.s), GEO.gradientAt(profile, w.s).z, q, T);
+      return levelAt(sectionFor(all, w.s), GEO.gradientAt(profile, w.s).z, q, T, slices[lo].ditch);
     };
   }
 
-  // Volumes per section of the route: [{ s0, s1, cut, fill, mass }], mass at
+  // Volumes per section of the route: [{ s0, s1, cut, fill, topsoil, mass }], mass at
   // s1. Slices that cross a boundary are divided by length.
   function byStation(result, step) {
     var sl = result.slices, start = sl[0].s0, end = sl[sl.length - 1].s1, list = [], mass = 0;
     var n = Math.max(1, Math.ceil((end - start) / step - 1e-9));
-    for (var i = 0; i < n; i++) list.push({ s0: start + i * step, s1: Math.min(end, start + (i + 1) * step), cut: 0, fill: 0, mass: 0 });
+    for (var i = 0; i < n; i++) list.push({ s0: start + i * step, s1: Math.min(end, start + (i + 1) * step), cut: 0, fill: 0, topsoil: 0, mass: 0 });
     sl.forEach(function(x) {
       for (var k = Math.max(0, Math.floor((x.s0 - start) / step)); k < n && list[k].s0 < x.s1; k++) {
         var part = Math.max(0, Math.min(x.s1, list[k].s1) - Math.max(x.s0, list[k].s0)) / (x.s1 - x.s0);
         list[k].cut += x.cut * part;
         list[k].fill += x.fill * part;
+        list[k].topsoil += x.topsoil * part;
       }
     });
     list.forEach(function(r) { mass += r.cut * result.bulking - r.fill; r.mass = mass; });
@@ -488,7 +553,7 @@ var ROUTE_EARTHWORKS = (function(GEO) {
     return haulage([{ s: result.slices[0].s0, m: 0 }].concat(result.slices.map(function(x) { return { s: x.s1, m: x.mass }; })));
   }
 
-  return { levelAt: levelAt, sectionFor: sectionFor, widest: widest, designAt: designAt, sectionAt: sectionAt, haul: haul, haulage: haulage, byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
+  return { ditchWidth: ditchWidth, levelAt: levelAt, sectionFor: sectionFor, widest: widest, designAt: designAt, sectionAt: sectionAt, haul: haul, haulage: haulage, byStation: byStation, defaults: defaults, formationOffset: formationOffset, layout: layout, fillGaps: fillGaps, axisTerrain: axisTerrain, compute: compute };
 })(typeof require === 'function' ? require('./route-geometry.js') : ROUTE_GEOMETRY);
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ROUTE_EARTHWORKS;

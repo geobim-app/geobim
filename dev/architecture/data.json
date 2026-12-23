@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-23",
- "commit": "489d0ac",
- "commitDate": "2026-12-22",
+ "commit": "b04a69d",
+ "commitDate": "2026-12-23",
  "branch": "staging-next-route",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 53,
+ "unreleased": 54,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 137,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 142,
-  "jsLines": 62151,
+  "jsLines": 62234,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 48,
@@ -1161,7 +1161,7 @@
   },
   {
    "file": "route-design.js",
-   "lines": 1236,
+   "lines": 1246,
    "purpose": "Panel “Route”: drawing, terrain heights, result in panel and map"
   },
   {
@@ -1175,7 +1175,7 @@
    "purpose": "Panel UI: icon rail, floating panels, phone layout, search bar, panel tour"
   }
  ],
- "largestShare": 0.293,
+ "largestShare": 0.292,
  "rules": [
   {
    "n": 1,
@@ -1298,9 +1298,10 @@
   },
   {
    "id": "unreleased",
-   "title": "53 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "54 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Oberbodenabtrag und Mulde",
     "Route: Gradiente, Radien und Punkte optimieren",
     "Route: Weg nachfahren",
     "Route: Achse als IFC 4.3",

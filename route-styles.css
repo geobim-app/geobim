@@ -259,6 +259,8 @@
 
 .rd-section-pavement { fill: #9aa0a6; }
 .rd-sw-pavement { background: #9aa0a6; }
+.rd-section-topsoil { fill: #8a6a4a; }
+.rd-sw-topsoil { background: #8a6a4a; }
 
 @media (max-width: 720px) {
   .rd-section-view .sa-profile-title { display: none; }

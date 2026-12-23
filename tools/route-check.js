@@ -721,5 +721,74 @@ title('10 Gegenprobe: ebenes Planum gegen das Grading der Site Analysis');
   rel('Auftrag je 100 m [m³]', g2.fill - g1.fill, r.fill, 0.5);
 }
 
+// ---------------------------------------------------------------- 11
+title('11 Oberbodenabtrag und Mulde: Handrechnung, Bogen nach Guldin, gezeichnete Flächen');
+{
+  const L = 100, l = 2.5, r0 = 2, B = l + r0, t = 0.2, axis = straight(L), at = z => level(axis, z);
+  const sec = o => section({ left: l, right: r0, ...o });
+  // topsoil only
+  let h = 1.4, H = h + t, r = run(axis, at(300 + h), sec({ topsoil: t }), () => 300);
+  rel('Oberboden 20 cm: Auftrag ab abgezogenem Gelände [m³]', (B * H + 2 * H * H) * L, r.fill, 1e-6);
+  rel('Oberbodenmenge unter dem Damm [m³]', t * (B + 4 * H) * L, r.topsoil, 1e-6);
+  abs('Massenbilanz ohne Oberboden [m³]', -r.fill, r.slices[r.slices.length - 1].mass, 1e-6, 'm³');
+  abs('Summe der Tabelle je 30 m [m³]', r.topsoil, E.byStation(r, 30).reduce((s, x) => s + x.topsoil, 0), 1e-6, 'm³');
+  H = h - t;
+  r = run(axis, at(300 - h), sec({ topsoil: t }), () => 300);
+  rel('Abtrag ab abgezogenem Gelände [m³]', (B * H + 1.5 * H * H) * L, r.cut, 1e-6);
+  rel('Oberbodenmenge über dem Einschnitt [m³]', t * (B + 3 * H) * L, r.topsoil, 1e-6);
+  // ditch: triangle below the edge, slopes start behind it
+  const w = 1.5, d = 0.4, ditch = { ditch: 'both', ditchWidth: w, ditchDepth: d };
+  r = run(axis, at(300 - h), sec(ditch), () => 300);
+  rel('Mulde beidseitig: Abtrag [m³]', ((B + 2 * w) * h + 1.5 * h * h + 2 * w * d / 2) * L, r.cut, 1e-6);
+  abs('Böschungsoberkante rechts [m]', r0 + w + 1.5 * h, r.slices[50].qRight, 1e-6, 'm');
+  r = run(axis, at(300 - h), sec({ ...ditch, ditch: 'left' }), () => 300);
+  rel('Mulde nur links: Abtrag [m³]', ((B + w) * h + 1.5 * h * h + w * d / 2) * L, r.cut, 1e-6);
+  abs('Böschungsoberkante rechts, ohne Mulde [m]', r0 + 1.5 * h, r.slices[50].qRight, 1e-6, 'm');
+  r = run(axis, at(300 + h), sec(ditch), () => 300);
+  rel('keine Mulde im Damm: Auftrag [m³]', (B * h + 2 * h * h) * L, r.fill, 1e-6);
+  H = h - t;
+  r = run(axis, at(300 - h), sec({ ...ditch, topsoil: t }), () => 300);
+  rel('beides: Abtrag [m³]', ((B + 2 * w) * H + 1.5 * H * H + w * d) * L, r.cut, 1e-6);
+  rel('beides: Oberboden [m³]', t * (B + 2 * w + 3 * H) * L, r.topsoil, 1e-6);
+  // side slope: right in cut, left in fill
+  const across = (x, y) => 300 + 0.3 * ((x - X0) * Math.cos(AZ) - (y - Y0) * Math.sin(AZ));
+  r = run(axis, at(300), sec(ditch), across);
+  same('Hang: Mulde links / rechts', 'false/true', r.slices[50].ditch.left + '/' + r.slices[50].ditch.right);
+  // bend, one-sided: topsoil = area of the strip
+  const R = 30, D = 1.7, ax = bend(R, D, 60);
+  H = h + t;
+  r = run(ax, level(ax, 300 + h), sec({ topsoil: t }), () => 300);
+  const a = l + 2 * H, b = r0 + 2 * H;
+  rel('Rechtsbogen R = 30 m: Oberboden [m³]', t * D * ((R + a) ** 2 - (R - b) ** 2) / 2, r.slices.filter(s => s.k).reduce((s, x) => s + x.topsoil, 0), 1e-6);
+  // uneven terrain with everything: section drawn, levels
+  const ax2 = bend(40, 1.1, 70), pr = level(ax2, 300.6, 0.02), hill = (x, y) => 301 + 1.6 * Math.sin((x - X0) / 17) + 1.1 * Math.cos((y - Y0) / 23);
+  const all = section({ pavement: 0.4, crossfall: 0.03, crossfallType: 'crown', topsoil: t, ...ditch }), grid = E.layout(ax2, all), T = Float64Array.from(grid.x, (x, i) => hill(x, grid.y[i]));
+  r = E.compute(grid, pr, all, T);
+  let worst = 0, low = 0;
+  const design = E.designAt(ax2, pr, all, r);
+  r.slices.forEach((sl, i) => {
+    const c = E.sectionAt(grid, r, all, T, sl.s);
+    worst = Math.max(worst, Math.abs(c.cutArea - sl.cutArea), Math.abs(c.fillArea - sl.fillArea));
+    if (!sl.ditch.right) return;
+    const q = all.right + w / 2, x = sl.x + q * Math.cos(sl.az), y = sl.y - q * Math.sin(sl.az);
+    low = Math.max(low, Math.abs(design(x, y, hill(x, y)) - (sl.z - 0.4 - 0.03 * all.right - d)));
+  });
+  same('Hügel: Stationen mit und ohne Mulde rechts', true, r.slices.some(s => s.ditch.right) && r.slices.some(s => !s.ditch.right));
+  abs('gezeichnete Flächen, größte Abweichung [m²]', 0, worst, 1e-9, 'm²');
+  abs('Muldensohle im 3D-Gelände, größte Abweichung [m]', 0, low, 1e-6, 'm');
+  // exported surfaces: existing terrain minus design = cut − fill + topsoil. The
+  // slopes of the surface end on the existing terrain, those of the volumes on
+  // the stripped one: a triangle of n·t²/2 per side
+  const gs = E.layout(axis, sec({ topsoil: t }), { dq: 0.05 }), Ts = new Float64Array(gs.x.length).fill(300), ps = at(300 + h);
+  r = E.compute(gs, ps, sec({ topsoil: t }), Ts);
+  const f = X.surfaces({ axis, profile: ps, section: sec({ topsoil: t }), terrain: { grid: gs, T: Ts }, result: r });
+  let net = 0;
+  for (let i = 0; i < f.faces.length; i += 3) {
+    const [p, q, s] = [0, 1, 2].map(k => f.points[f.faces[i + k]]);
+    net += ((q.x - p.x) * (s.y - p.y) - (q.y - p.y) * (s.x - p.x)) / 2 * (p.t - p.r + q.t - q.r + s.t - s.r) / 3;
+  }
+  rel('Export: Volumen zwischen den Flächen, Damm [m³]', r.cut - r.fill + r.topsoil - 2 * 2 * t * t / 2 * L, net, 0.01);
+}
+
 console.log(`\n${count - failed} von ${count} Werten innerhalb der Grenze` + (failed ? `, ${failed} FEHLER` : ''));
 process.exit(failed ? 1 : 0);

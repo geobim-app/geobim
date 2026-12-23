@@ -41,6 +41,8 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
   // Both surfaces over the points of the calculation: { points: [{ x, y, t, r }],
   // faces: [a, b, c, …] } counter-clockwise from above. One cross-section per
   // slice plus one at each end, where the terrain of the nearest slice is used.
+  // t is the existing terrain with its topsoil and the slopes of r end on it, so
+  // the volume between both surfaces contains the topsoil.
   // Where earthworks overlap or fold behind the centre of a curve, points that
   // belong to another station are left out, as a surface has one height only.
   function surfaces(route) {
@@ -71,7 +73,7 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
         }
         ids[j] = points.length;
         last = { q: v, id: points.length };
-        points.push({ x: px, y: py, t: t, r: EARTH.levelAt(sec, z, v, t) });
+        points.push({ x: px, y: py, t: t, r: EARTH.levelAt(sec, z, v, t, x.ditch) });
       }
       if (before) {
         for (j = 0; j + 1 < nq; j++) {
@@ -207,7 +209,8 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
                  n(x.cutArea, 2), n(x.fillArea, 2), n(-x.qLeft, 2), n(x.qRight, 2), n(c, 1), n(f, 1), n(c * route.result.bulking - f, 1)]);
     });
     rows.push([], ['Route', route.name], ['Coordinates', 'EPSG:' + route.crs.epsg + ' ' + route.crs.name], ['Heights', route.terrain.datum], ['Source', route.terrain.credit || route.terrain.source],
-      ['Fill from 1 m³ of cut', n(route.result.bulking, 2)], ['Note', 'In-place volumes down to the formation level, topsoil and pavement not listed. Concept study, not for construction.']);
+      ['Fill from 1 m³ of cut', n(route.result.bulking, 2)], ['Topsoil stripped (m)', n(route.section.topsoil || 0, 2)], ['Topsoil (m³)', n(route.result.topsoil, 1)],
+      ['Note', 'In-place volumes from the terrain without the topsoil down to the formation level, pavement not listed. Concept study, not for construction.']);
     return '\ufeff' + rows.map(function(r) { return r.map(cell).join(';'); }).join('\r\n') + '\r\n';
   }
 
@@ -252,7 +255,7 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
         var q = grid.slices[i].q, j = 0, v = x[side], first = i * grid.nq;
         while (j < grid.nq - 2 && q[j + 1] < v) j++;
         var a = t.T[first + j], b = t.T[first + j + 1], h = q[j + 1] > q[j] ? a + (b - a) * (v - q[j]) / (q[j + 1] - q[j]) : a;
-        if (isFinite(h)) pts.push(seen([x.x + v * Math.cos(x.az), x.y - v * Math.sin(x.az), EARTH.levelAt(EARTH.sectionFor(route.section, x.s), x.z, v, h)]));
+        if (isFinite(h)) pts.push(seen([x.x + v * Math.cos(x.az), x.y - v * Math.sin(x.az), EARTH.levelAt(EARTH.sectionFor(route.section, x.s), x.z, v, h, x.ditch)]));
       });
       if (pts.length > 1) D.polyline3d(body, 'ROUTE_LIMITS', pts, false);
     });
