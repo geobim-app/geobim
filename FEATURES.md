@@ -158,6 +158,7 @@
 | Saved with Scenes | Routes with points, gradient, section and settings are saved and shared with a scene; terrain heights are loaded again. | `route-scenes.js`, `route-design.js` |
 | Export | LandXML 1.2 (alignment, profile, existing terrain and formation level as surfaces), DXF R12 (axis with true arcs, stations, edges, limits of the earthworks), CSV (stations with heights, areas, volumes), IFC 4.3 (`IfcAlignment` with gradient, start station and coordinate system; no road body), in the projected coordinates of the route. | `route-export.js`, `route-ifc.js`, `site-analysis-dxf.js` |
 | Optimise | Looks for a cheaper route from editable prices (cut, fill, surplus, missing fill, metre of road): gradient only, with radii, or with tangent points moved by up to an adjustable distance. Ends, largest grade, smallest vertical curve and radius are kept. Before / now table, undo. A good solution, not proven to be the best one. | `route-optimize.js`, `route-optimize-ui.js` |
+| Find routes between points | Start, end and up to eight points to pass on the map; up to five different routes are looked for within the largest grade, smallest radius and vertical curve, up to 5 km. No-go areas drawn by hand or taken from the polygons of visible GIS files are kept free of road and slopes. Routes in colour on the map and in a table (cost, length, cut, fill, balance, deepest cut, highest fill, grade, radius); “Use” turns one into a normal route. Runs in the background, can be cancelled. Bridges, tunnels, land and crossings are not included |
 | Haulage | Balanced stretches of the mass curve with volume, direction and average haul, and where earth is left over or missing. | `route-earthworks.js`, `route-design.js`, `route-profile.js` |
 | Volumes per Section | Table with cut, fill and mass curve in even steps along the route. | `route-design.js`, `route-earthworks.js` |
 | Checks | `node tools/route-check.js` compares the calculation with cases of known result. | `tools/route-check.js` |
@@ -569,6 +570,8 @@ Panel UI rail (Lucide icon) and classic sidebar show the same sections; the pane
 | `route-terrain.js` | Routes in the 3D terrain: changed terrain and road surface |
 | `route-optimize.js` | Search for a cheaper gradient, radii and tangent points of a route |
 | `route-optimize-ui.js` | Block “Optimise” of the route panel: prices, limits, comparison |
+| `route-search.js` | Search for several routes between points: corridor on a grid with direction and height, tangent points, optimisation; runs in a Web Worker |
+| `route-search-ui.js` | Block “Find routes between points” of the route panel: points, no-go areas, limits, comparison |
 | `route-trace.js` | Fits straights and curves to a traced line |
 | `route-ifc.js` | Writes a route as IFC 4.3 alignment |
 | `route-export.js` | Exports a route as LandXML, DXF and CSV |

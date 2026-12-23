@@ -187,6 +187,80 @@
   }
 }
 
+/* ---- Search between points (route-search-ui.js) ---- */
+
+:root {
+  --rd-variant-0: #e69f00;
+  --rd-variant-1: #56b4e9;
+  --rd-variant-2: #cc79a7;
+  --rd-variant-3: #f0e442;
+  --rd-variant-4: #d55e00;
+}
+
+.rd-find-open { grid-column: 1 / -1; }
+.rd-find-open[aria-expanded="true"] {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 1px;
+}
+
+.rd-finder {
+  margin: var(--space-sm) 0;
+  padding: var(--space-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.rd-finder[hidden] { display: none; }
+
+.rd-finder .rd-suggest .modern-btn { margin: 0; }
+.rd-finder-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.rd-finder-check { display: flex; align-items: center; gap: var(--space-xs); min-height: 28px; color: var(--text-secondary); font-size: 12px; }
+
+/* Five routes fit beside each other; more digits than usual scroll */
+.rd-variants-box { overflow-x: auto; }
+.rd-variants td,
+.rd-variants th { padding-inline: 1px; font-size: 10.5px; }
+.rd-variants td:first-child { white-space: normal; line-height: 1.2; }
+.rd-variants th .rd-variant-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-primary);
+}
+.rd-variants .rd-variant-name::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rd-variant);
+  content: '';
+}
+.rd-variant-0 { --rd-variant: var(--rd-variant-0); }
+.rd-variant-1 { --rd-variant: var(--rd-variant-1); }
+.rd-variant-2 { --rd-variant: var(--rd-variant-2); }
+.rd-variant-3 { --rd-variant: var(--rd-variant-3); }
+.rd-variant-4 { --rd-variant: var(--rd-variant-4); }
+/* #rdFinder: stronger than the button padding of panels-compact.css */
+#rdFinder .rd-variants .modern-btn {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-xs) 0;
+  font-size: 11px;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .rd-find-open,
+  .rd-finder-line,
+  .rd-finder-check,
+  .rd-variants .modern-btn { min-height: 44px; }
+}
+
 /* ---- Elevation view (route-profile.js) ---- */
 
 .rd-view { width: min(760px, calc(100vw - 32px)); }

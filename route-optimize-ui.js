@@ -214,4 +214,5 @@
   });
 
   RD.optimise = optimise;
+  RD.optimizeStart = START;      // for route-search-ui.js
 })();
