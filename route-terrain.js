@@ -18,6 +18,9 @@
 // terrain. Terrain that cannot be changed (Cesium World Terrain) and Google 3D
 // Tiles get a note in the panel; the road is not shown with Google 3D Tiles.
 //
+// Bridges and tunnels leave the terrain as it is: a bridge is drawn as a slab
+// without piers, a tunnel lies unseen below the terrain.
+//
 // New terrain is only set once a route is calculated, not while it is dragged.
 // ===============================
 'use strict';
@@ -33,6 +36,7 @@
 
   var CELL = 20;                 // m, cells that tell quickly where a route is
   var MAX_STEPS = 4000;          // sections of the road surface
+  var DECK = 1;                  // m, depth of a bridge as it is drawn
   var LINE_UP = 0.08;            // m, lines above the road
   var ROAD = [0.56, 0.56, 0.55];
 
@@ -101,17 +105,18 @@
 
   function roadSections(route, N) {
     var all = route.result.slices, step = Math.ceil(all.length / MAX_STEPS), s = [];
-    all.forEach(function(sl, i) { if (i % step === 0 || sl.left !== all[i - 1].left || sl.right !== all[i - 1].right) s.push(sl.s0); });
+    all.forEach(function(sl, i) { if (i % step === 0 || sl.left !== all[i - 1].left || sl.right !== all[i - 1].right || sl.structure !== all[i - 1].structure) s.push(sl.s0); });
     s.push(all[all.length - 1].s1);
     return s.map(function(v) {
       var sec = EARTH.sectionFor(route.section, v), p = GEO.pointAt(route.axis, v), z = GEO.gradientAt(route.profile, v).z, d = route.crs.inverse(p.x, p.y), n = N(d[0], d[1]);
       function at(q, down) {
         return RD.toCartesian(route, p.x + q * Math.cos(p.az), p.y - q * Math.sin(p.az), z + n + sec.pavement + EARTH.formationOffset(sec, q) - down);
       }
+      var deep = EARTH.structureAt(route.section, v) === 'bridge' ? Math.max(DECK, sec.pavement + 0.3) : sec.pavement + 0.3;
       return { left: at(-sec.left, 0), mid: at(0, 0), right: at(sec.right, 0),
                line: [at(-sec.left, -LINE_UP), at(0, -LINE_UP), at(sec.right, -LINE_UP)],
                // down to below the formation level
-               skirtLeft: at(-sec.left, sec.pavement + 0.3), skirtRight: at(sec.right, sec.pavement + 0.3) };
+               skirtLeft: at(-sec.left, deep), skirtRight: at(sec.right, deep) };
     });
   }
 
@@ -126,6 +131,8 @@
         var a = (i - 1) * 5 + k - 1, b = i * 5 + k - 1;
         index.push(a, a + 1, b, b, a + 1, b + 1);
       });
+      // underside, seen below a bridge
+      if (i) index.push(i * 5 - 1, i * 5 - 5, i * 5 + 4, i * 5 + 4, i * 5 - 5, i * 5);
     });
     var geometry = new Cesium.Geometry({
       attributes: {

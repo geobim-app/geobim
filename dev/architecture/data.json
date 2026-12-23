@@ -1,20 +1,20 @@
 {
  "generated": "2026-12-23",
- "commit": "a6b29b5",
+ "commit": "c5321f6",
  "commitDate": "2026-12-23",
  "branch": "feat/route-design",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 31,
+ "unreleased": 32,
  "cesium": "1.147",
  "counts": {
   "scripts": 134,
   "local": 127,
   "cdn": 7,
   "loaderScripts": 9,
-  "jsFiles": 137,
-  "jsLines": 60461,
+  "jsFiles": 139,
+  "jsLines": 61747,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 43,
@@ -1134,14 +1134,14 @@
    "purpose": "IFC/Revit filtering, element selection, property display, saved views, silhouette"
   },
   {
+   "file": "route-design.js",
+   "lines": 1347,
+   "purpose": "Panel “Route”: drawing, terrain heights, result in panel and map"
+  },
+  {
    "file": "wea-shadow.js",
    "lines": 1320,
    "purpose": "Shadow Flicker Simulation"
-  },
-  {
-   "file": "route-design.js",
-   "lines": 1270,
-   "purpose": "Panel “Route”: drawing, terrain heights, result in panel and map"
   },
   {
    "file": "sensorthings.js",
@@ -1154,7 +1154,7 @@
    "purpose": "Panel UI: icon rail, floating panels, phone layout, search bar, panel tour"
   }
  ],
- "largestShare": 0.292,
+ "largestShare": 0.287,
  "rules": [
   {
    "n": 1,
@@ -1234,14 +1234,6 @@
  },
  "findings": [
   {
-   "id": "claude-missing",
-   "title": "CLAUDE.md nennt eine Datei, die es im Repo nicht gibt",
-   "detail": "Claude liest CLAUDE.md zu Beginn jeder Session. Ein Name, den es nicht gibt, führt in die Irre.",
-   "items": [
-    "route-search*.js"
-   ]
-  },
-  {
    "id": "module-reference",
    "title": "32 von 127 lokalen Skripten fehlen in der Module Reference",
    "detail": "FEATURES.md beschreibt sie in den Feature-Tabellen (das prüft qa-check.sh Sektion 11), aber nicht in der Tabelle „Module Reference“, auf die CLAUDE.md für den Zweck jeder Datei verweist.",
@@ -1282,9 +1274,10 @@
   },
   {
    "id": "unreleased",
-   "title": "31 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "32 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Brücken und Tunnel",
     "Route: Trassen zwischen Punkten suchen",
     "Route: Oberbodenabtrag und Mulde",
     "Route: Gradiente, Radien und Punkte optimieren",

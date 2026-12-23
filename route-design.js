@@ -111,10 +111,11 @@
       var route = {
         id: ++seq, name: 'Route ' + seq, crs: crs, points: pts, axis: null,
         grade: [], auto: true, maxGrade: START_GRADE, profile: null,
-        section: Object.assign(EARTH.defaults(), { parts: [] }), bulking: 1,
+        section: Object.assign(EARTH.defaults(), { parts: [], structures: [] }), bulking: 1,
         design: Object.assign({}, START_DESIGN), suggested: null,
         source: sys.source,
         band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: [],
+        areas: [],        // no-go areas for route-optimize-ui.js, [[ring, hole, …]] in the system of the route
         trace: trace,     // { points: [{ x, y, h }], tolerance } or null
         show3d: true      // in the terrain, see route-terrain.js
       };
@@ -167,7 +168,7 @@
   // may fill the room between two points exactly.
   // ===============================
 
-  var STATE_VERSION = 1, MAX_POINTS = 1000, MAX_ROUTES = 100, MAX_PARTS = 200;
+  var STATE_VERSION = 1, MAX_POINTS = 1000, MAX_ROUTES = 100, MAX_PARTS = 200, MAX_CORNERS = 2000;     // corners: of all no-go areas of a route
   var loads = 0;                 // a newer load or clear stops an older one
 
   function exportState() {
@@ -181,6 +182,8 @@
         auto: r.auto, maxGrade: r.maxGrade, section: JSON.parse(JSON.stringify(r.section)), bulking: r.bulking,
         design: Object.assign({}, r.design), source: r.source, show3d: r.show3d
       };
+      // larger ones would make a scene too big, they are gone after loading
+      if (r.areas.length && corners(r.areas) <= MAX_CORNERS) out.areas = r.areas.map(function(rings) { return { rings: rings.map(function(ring) { return { xy: [].concat.apply([], ring.map(function(p) { return [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]; })) }; }) }; });
       if (r.optimize) out.optimize = Object.assign({}, r.optimize);
       if (r.trace) out.trace = { tolerance: r.trace.tolerance, points: r.trace.points.map(function(p) { return { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 }; }) };
       if (r.result) out.summary = { lengthM: Math.round(r.axis.length * 100) / 100, cutM3: Math.round(r.result.cut), fillM3: Math.round(r.result.fill), topsoilM3: Math.round(r.result.topsoil), source: r.terrain.source, datum: r.terrain.datum };
@@ -192,6 +195,20 @@
     loads++;
     stopDraw();
     RD.routes.slice().forEach(removeRoute);
+  }
+
+  function corners(areas) { return areas.reduce(function(n, rings) { return n + rings.reduce(function(m, ring) { return m + ring.length; }, 0); }, 0); }
+
+  // Stored without arrays in arrays, which Firestore does not take
+  function readAreas(list) {
+    var out = (Array.isArray(list) ? list : []).slice(0, MAX_CORNERS).map(function(a) {
+      return (a && Array.isArray(a.rings) ? a.rings : []).filter(function(r) { return r && Array.isArray(r.xy) && r.xy.length >= 6 && r.xy.length % 2 === 0 && r.xy.every(isNum); }).map(function(r) {
+        var ring = [];
+        for (var i = 0; i < r.xy.length; i += 2) ring.push([r.xy[i], r.xy[i + 1]]);
+        return ring;
+      });
+    }).filter(function(rings) { return rings.length; });
+    return corners(out) <= MAX_CORNERS ? out : [];
   }
 
   function isNum(v) { return typeof v === 'number' && isFinite(v); }
@@ -221,13 +238,16 @@
       takeNumbers(part, p, ['left', 'right', 'slopeCut', 'slopeFill']);
       return part;
     });
+    section.structures = (st.section && Array.isArray(st.section.structures) ? st.section.structures : []).filter(function(b) {
+      return b && (b.type === 'bridge' || b.type === 'tunnel') && isNum(b.from) && isNum(b.to);
+    }).slice(0, MAX_PARTS).map(function(b) { return { type: b.type, from: b.from, to: b.to }; });
     takeNumbers(design, st.design, Object.keys(START_DESIGN));
     takeNumbers(nums, st, ['maxGrade', 'bulking'], { maxGrade: 100 });
     var graded = st.auto === false && list(st.grade, ['s', 'z', 'h']);
     var trace = st.trace && list(st.trace.points, ['x', 'y']) ? { points: st.trace.points.map(function(p) { return { x: p.x, y: p.y, h: 0 }; }), tolerance: START_TOLERANCE } : null;
     if (trace) takeNumbers(trace, st.trace, ['tolerance']);
     return {
-      id: ++seq, trace: trace, optimize: st.optimize && typeof st.optimize === 'object' ? st.optimize : null, name: String(st.name || 'Route ' + seq).slice(0, 80), crs: crs,
+      id: ++seq, trace: trace, areas: readAreas(st.areas), optimize: st.optimize && typeof st.optimize === 'object' ? st.optimize : null, name: String(st.name || 'Route ' + seq).slice(0, 80), crs: crs,
       points: st.points.map(function(p) { return { x: p.x, y: p.y, r: p.r, h: isNum(p.h) ? p.h : 0 }; }), axis: null,
       grade: graded ? st.grade.map(function(g) { return { s: g.s, z: g.z, h: g.h }; }) : [], auto: !graded,
       maxGrade: nums.maxGrade || START_GRADE, profile: null, section: section, bulking: nums.bulking || 1,
@@ -298,7 +318,7 @@
 
   function terrainKey(route) {
     var s = route.section;
-    return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), s.left, s.right, EARTH.ditchWidth(s, 'left'), EARTH.ditchWidth(s, 'right'), s.parts.map(function(p) { return [p.from, p.to, p.taper, p.left, p.right]; }), route.source, route.band]);
+    return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), s.left, s.right, EARTH.ditchWidth(s, 'left'), EARTH.ditchWidth(s, 'right'), s.parts.map(function(p) { return [p.from, p.to, p.taper, p.left, p.right]; }), s.structures.map(function(b) { return [b.from, b.to]; }), route.source, route.band]);
   }
 
   // Terrain heights at projected coordinates, from the source of the route
@@ -448,7 +468,13 @@
     }));
   }
 
-  // Axis, edges and the outer limits of the earthworks
+  // The axis along a bridge or tunnel { s0, s1 }
+  function structureLine(axis, b, to) {
+    for (var n = Math.max(1, Math.ceil((b.s1 - b.s0) / 4)), i = 0, pts = []; i <= n; i++) { var p = GEO.pointAt(axis, b.s0 + (b.s1 - b.s0) * i / n); pts.push(to(p.x, p.y)); }
+    return pts;
+  }
+
+  // Axis, edges, the outer limits of the earthworks, bridges and tunnels
   function drawAxis(route) {
     route.entities.forEach(function(e) { ds().entities.remove(e); });
     route.entities = [];
@@ -463,9 +489,13 @@
       var limit = new Cesium.PolylineDashMaterialProperty({ color: color('--sa-contour-major', '#ffd54f'), dashLength: 10 });
       addLine(route, sliceLine(route, function(sl) { return -sl.left; }), 2, Cesium.Color.WHITE);
       addLine(route, sliceLine(route, function(sl) { return sl.right; }), 2, Cesium.Color.WHITE);
+      route.flat = route.entities.slice(1, 3);
       addLine(route, sliceLine(route, function(sl) { return sl.qLeft; }), 2, limit);
       addLine(route, sliceLine(route, function(sl) { return sl.qRight; }), 2, limit);
-      route.flat = route.entities.slice(1, 3);
+      route.result.structures.forEach(function(b) {
+        addLine(route, structureLine(route.axis, b, function(x, y) { return toCartesian(route, x, y); }), 7,
+                new Cesium.PolylineOutlineMaterialProperty({ color: Cesium.Color.WHITE, outlineColor: color('--brand-teal', '#2ECFB0'), outlineWidth: 2 }));
+      });
     }
     drawMarkers();
     requestRender();
@@ -498,6 +528,13 @@
       route.markers.forEach(function(e) { ds().entities.remove(e); });
       route.markers = [];
       if (route.id !== openRoute) return;
+      if (corners(route.areas) <= MAX_CORNERS) route.areas.forEach(function(rings) {
+        rings.forEach(function(ring) {
+          route.markers.push(ds().entities.add({ polyline: {
+            positions: ring.concat([ring[0]]).map(function(p) { return toCartesian(route, p[0], p[1]); }), width: 2, material: color('--error', '#f87171'),
+            clampToGround: true, classificationType: Cesium.ClassificationType.BOTH } }));
+        });
+      });
       route.points.forEach(function(p, i) {
         route.markers.push(ds().entities.add({
           position: toCartesian(route, p.x, p.y),
@@ -968,6 +1005,34 @@
       '<button type="button" class="modern-btn modern-btn-secondary" data-route="part-add" title="Stretch with its own widths and slopes"' + (can ? '' : ' disabled') + '><i data-lucide="plus"></i><span>Section</span></button></div>';
   }
 
+  // A stretch around the highest fill or the deepest cut, as far as at least
+  // half of that height
+  function addStructure(route, type) {
+    var sl = route.result && route.result.slices, sign = type === 'bridge' ? -1 : 1, best = -1, list = route.section.structures;
+    if (!sl || list.length >= MAX_PARTS) return;
+    sl.forEach(function(x, i) { if (!x.structure && x.depth * sign > 0.5 && (best < 0 || x.depth * sign > sl[best].depth * sign)) best = i; });
+    if (best < 0) { status(type === 'bridge' ? 'The route is nowhere on fill, so there is no place for a bridge' : 'The route is nowhere in cut, so there is no place for a tunnel', 'error'); return; }
+    function on(i) { return i >= 0 && i < sl.length && !sl[i].structure && sl[i].depth * sign >= sl[best].depth * sign / 2; }
+    for (var a = best, b = best; on(a - 1);) a--;
+    while (on(b + 1)) b++;
+    list.push({ type: type, from: Math.ceil(sl[a].s0 * 10 - 1e-6) / 10, to: Math.floor(sl[b].s1 * 10 + 1e-6) / 10 });
+    openDetails['structure' + (list.length - 1)] = true;
+    update(route);
+  }
+
+  function structureList(route) {
+    var can = !!route.result, a = route.axis;
+    return '<div class="rd-parts-title">Bridges and tunnels</div>' + route.section.structures.map(function(b, i) {
+      var outside = a && a.ok && (b.from >= a.end || b.to <= a.start), name = b.type === 'bridge' ? 'Bridge' : 'Tunnel';
+      return '<details class="rd-details rd-part"><summary>' + name + ' ' + station(b.from) + '–' + station(b.to) + ': ' + num(b.to - b.from, 1) + ' m' + (outside ? ' <span class="rd-bad">not on the route</span>' : '') + '</summary>' +
+        field('From station', 'structureFrom', b.from, 1, 1, i) + field('To station', 'structureTo', b.to, 1, 1, i) +
+        '<button type="button" class="modern-btn modern-btn-secondary" data-route="structure-remove" data-index="' + i + '"><i data-lucide="trash-2"></i><span>Remove ' + name.toLowerCase() + '</span></button></details>';
+    }).join('') + (route.error && route.section.structures.length ? warn(esc(route.error)) : '') +
+      '<div class="rd-suggest"><button type="button" class="modern-btn modern-btn-secondary" data-route="structure-bridge" title="Adds a bridge at the highest fill"' + (can ? '' : ' disabled') + '><i data-lucide="plus"></i><span>Bridge</span></button>' +
+      '<button type="button" class="modern-btn modern-btn-secondary" data-route="structure-tunnel" title="Adds a tunnel at the deepest cut"' + (can ? '' : ' disabled') + '><i data-lucide="plus"></i><span>Tunnel</span></button></div>' +
+      '<div class="modern-hint">No earthworks between these stations. Only lengths are counted: abutments, piers and portals are not designed.</div>';
+  }
+
   function sectionTab(route) {
     var s = route.section;
     return field('Width left m', 'left', s.left, 2, 0.25) + field('Width right m', 'right', s.right, 2, 0.25) +
@@ -978,7 +1043,7 @@
       select('Ditch in cut', 'ditch', s.ditch, DITCHES) +
       (s.ditch === 'none' ? '' : field('Ditch width m', 'ditchWidth', s.ditchWidth, 2, 0.1) + field('Ditch depth m', 'ditchDepth', s.ditchDepth, 2, 0.05)) +
       field('Strip topsoil cm', 'topsoil', s.topsoil * 100, 0, 5) +
-      partsList(route) +
+      partsList(route) + structureList(route) +
       '<div class="modern-hint">Sections of their own replace widths and slopes between two stations. Their stations stay when the axis changes. One way: positive falls to the right. The pavement is the depth from the road surface to the formation level. The ditch is V-shaped, its depth counts from the edge of the formation; it is only built on a side in cut. Cut and fill count from the terrain without the topsoil. Starting values, not taken from a standard.</div>';
   }
 
@@ -986,6 +1051,7 @@
     'curve-clipped': 'Tight curve: earthworks beyond its centre are left out',
     'overlap': 'Earthworks overlap and count twice',
     'band-too-small': 'Slopes do not reach the terrain within ' + MAX_BAND + ' m, volumes are too small',
+    'structure-height': 'Bridge not above or tunnel not below the terrain',
     'no-terrain': 'No terrain heights, volumes are too small'
   };
 
@@ -997,6 +1063,10 @@
       '<span class="sa-cf-fill"><span class="sa-sw sa-sw-fill"></span>Fill <b>' + num(r.fill) + ' m³</b></span></div>' +
       '<dl class="sa-stats"><dt>' + (net >= 0 ? 'Surplus' : 'Missing') + '</dt><dd>' + num(Math.abs(net)) + ' m³' + (r.bulking !== 1 ? ' <small>as compacted fill</small>' : '') + '</dd>' +
       (r.topsoil > 0 ? '<dt>Topsoil</dt><dd>' + num(r.topsoil) + ' m³ <small>' + num(route.section.topsoil * 100) + ' cm, not in the volumes above</small></dd>' : '') +
+      ['bridge', 'tunnel'].map(function(type) {
+        var list = r.structures.filter(function(b) { return b.type === type; }), sum = list.reduce(function(m, b) { return m + b.s1 - b.s0; }, 0);
+        return list.length ? '<dt>' + (type === 'bridge' ? 'Bridges' : 'Tunnels') + '</dt><dd>' + num(sum, 1) + ' m <small>' + (list.length > 1 ? list.length + ' in total, ' : '') + 'no earthworks there</small></dd>' : '';
+      }).join('') +
       '<dt>On the axis</dt><dd>cut up to ' + num(r.maxCut, 2) + ' m, fill up to ' + num(r.maxFill, 2) + ' m</dd>' +
       '<dt>Heights</dt><dd>' + esc(t.source) + (t.pixelM ? ', ' + num(t.pixelM, t.pixelM < 10 ? 1 : 0) + ' m per pixel' : '') + '</dd>' +
       '<dt>Datum</dt><dd>' + esc(t.datum) + '</dd>' +
@@ -1101,6 +1171,9 @@
       case 'part-passing': addPart(route, PASSING.wider); break;
       case 'part-add': addPart(route, 0); break;
       case 'part-remove': removePart(route, i); break;
+      case 'structure-bridge': addStructure(route, 'bridge'); break;
+      case 'structure-tunnel': addStructure(route, 'tunnel'); break;
+      case 'structure-remove': route.section.structures.splice(i, 1); update(route); break;
       case 'fit': route.auto = true; route.band = BAND; update(route); break;
       case 'point-add':
         a = route.points[i]; c = route.points[i + 1];
@@ -1156,6 +1229,8 @@
     partRight: { min: 0, max: 50, set: function(r, v, i) { var p = r.section.parts[i]; if (v + p.left > 0) p.right = v; } },
     partCut: { min: 0.05, max: 20, set: function(r, v, i) { r.section.parts[i].slopeCut = v; } },
     partFill: { min: 0.05, max: 20, set: function(r, v, i) { r.section.parts[i].slopeFill = v; } },
+    structureFrom: { min: 0, set: function(r, v, i) { r.section.structures[i].from = v; } },
+    structureTo: { min: 0, set: function(r, v, i) { r.section.structures[i].to = v; } },
     bulking: { min: 0.1, max: 3, set: function(r, v) { r.bulking = v; } }
   };
 
@@ -1242,6 +1317,8 @@
   RD.systemFor = systemFor;
   RD.addStored = addStored;
   RD.dataSource = ds;
+  RD.structureLine = structureLine;
+  RD.drawMarkers = drawMarkers;
   RD.busyElsewhere = busyElsewhere;
   // For route-export.js
   RD.tabs = TABS;

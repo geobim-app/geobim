@@ -25,8 +25,13 @@
 //   5. Next one: ways near the routes found so far are made dearer
 //
 // Each result is a good solution for the prices given, not proven to be the
-// best one. Bridges and tunnels are not known: heights stay within `depth` of
-// the terrain in step 1. The same input gives the same result.
+// best one. The same input gives the same result.
+//
+// Heights stay within `depth` of the terrain in step 1. With structures set,
+// ways may also run high above or deep below it on a bridge or in a tunnel, at
+// a price per metre, and over no-go areas if that is allowed (cross). The price
+// of each structure is spread over SPREAD there, as the way does not know where
+// one began; steps 3 and 4 count it once per structure.
 // ===============================
 'use strict';
 
@@ -36,6 +41,10 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
   var DIRS = [[1, 0], [2, 1], [1, 1], [1, 2], [0, 1], [-1, 2], [-1, 1], [-2, 1], [-1, 0], [-2, -1], [-1, -1], [-1, -2], [0, -1], [1, -2], [1, -1], [2, -1]];
   var LEN = DIRS.map(function(d) { return Math.hypot(d[0], d[1]); });
   var MAX_STATES = 1200000;
+  var MAX_BUILT = 2500000;       // the same with bridges and tunnels
+  var DEEPER = 20;               // m
+  var SPREAD = 100;              // m
+  var MAX_HIGH = 60;             // m above and below the terrain
   var TIGHT = 1e9;               // added per radius below the smallest one
 
   // ---- no-go areas ----
@@ -111,22 +120,23 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
       // the end is a node; where it is at the start (a loop), any cell will do
       var n = D > 2 * want ? Math.max(1, Math.floor(D / want)) : 0, cell = n ? D / n : want;
       var ux = n ? (B.x - A.x) / D : 1, uy = n ? (B.y - A.y) / D : 0, reach = Math.ceil((length + 2 * o.aside) / cell) + 1;
-      var dz = Math.min(grade * cell, Math.max(0.4, grade * cell / 2)), levels = 2 * Math.ceil(o.depth / dz) + 1;
+      var dz = Math.min(grade * cell, Math.max(0.4, grade * cell / 2)), down = Math.ceil((o.down || o.depth) / dz), levels = down + Math.ceil((o.up || o.depth) / dz) + 1;
       var id = new Map(), X = [], Y = [], I = [], J = [], T = [];
       for (var j = -reach; j <= reach; j++) for (i = -reach; i <= reach; i++) {
         var x = A.x + (i * ux - j * uy) * cell, y = A.y + (i * uy + j * ux) * cell, t = o.terrain(x, y);
-        if (!isFinite(t) || !o.inside(x, y) || o.blocked && o.blocked(x, y)) continue;
+        if (!isFinite(t) || !o.inside(x, y) || o.blocked && !o.cross && o.blocked(x, y)) continue;
         id.set((j + reach) * 100000 + i + reach, X.length);
         X.push(x); Y.push(y); I.push(i); J.push(j); T.push(t);
       }
-      if (X.length * 16 * levels <= MAX_STATES) break;
+      if (X.length * 16 * levels <= (o.structures ? MAX_BUILT : MAX_STATES)) break;
     }
     var N = X.length, samples = Math.max(2, Math.min(8, Math.ceil(2.24 * cell / 12)));
-    var g = { cell: cell, dz: dz, levels: levels, half: (levels - 1) / 2, N: N, X: X, Y: Y, T: T, samples: samples, grade: grade,
-              to: new Int32Array(N * 16).fill(-1), t: new Float32Array(N * 16 * samples), c: new Float32Array(N * 16 * samples), base: new Int32Array(N) };
+    var g = { cell: cell, dz: dz, levels: levels, N: N, X: X, Y: Y, T: T, samples: samples, grade: grade,
+              to: new Int32Array(N * 16).fill(-1), t: new Float32Array(N * 16 * samples), c: new Float32Array(N * 16 * samples), base: new Int32Array(N),
+              shut: o.blocked && o.cross ? new Uint8Array(N * 16 * samples) : null };       // samples in a no-go area
     var z0 = o.terrain(A.x, A.y), edges = [-o.section.left - 1, 0, o.section.right + 1], fine = o.blocked ? Math.max(1, o.raster / 2) : 0;
     g.z0 = z0;
-    for (k = 0; k < N; k++) g.base[k] = Math.round((T[k] - z0) / dz) - g.half;
+    for (k = 0; k < N; k++) g.base[k] = Math.round((T[k] - z0) / dz) - down;
     for (k = 0; k < N; k++) for (d = 0; d < 16; d++) {
       var next = id.get((J[k] + DIRS[d][1] + reach) * 100000 + I[k] + DIRS[d][0] + reach);
       if (next === undefined) continue;
@@ -138,7 +148,11 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
         g.c[s] = (tr - tl) / 8;
         good = isFinite(g.t[s]) && isFinite(g.c[s]);
       }
-      for (var v = 0; fine && v <= L && good; v += fine) good = !edges.some(function(q) { return o.blocked(X[k] + v * dx + q * dy, Y[k] + v * dy - q * dx); });
+      for (var v = 0; fine && v <= L && good; v += fine) {
+        var hit = edges.some(function(q) { return o.blocked(X[k] + v * dx + q * dy, Y[k] + v * dy - q * dx); });
+        if (hit && g.shut) g.shut[(k * 16 + d) * samples + Math.min(samples - 1, Math.floor(v / L * samples))] = 1;
+        else good = !hit;
+      }
       if (good) g.to[k * 16 + d] = next;
     }
     // a turn is allowed when the smallest radius fits on half of both steps
@@ -193,11 +207,11 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
     };
   }
 
-  // Cheapest way through all stops, as nodes; null where there is none. dear:
+  // Cheapest way through all stops, as [{ node, z }]; null where there is none. dear:
   // factor per node. Yields now and then
   function* way(g, o, dear) {
     var bend = 0.3 * o.prices.road * g.cell;                       // against needless turns, per step of direction
-    var K = g.levels, size = g.N * 16 * K, table = o.table, stages = [], seeds = null, S = g.samples, i, d, k;
+    var K = g.levels, size = g.N * 16 * K, table = o.table, shut = g.shut, stages = [], seeds = null, S = g.samples, i, d, k;
     for (var leg = 0; leg + 1 < g.stops.length; leg++) {
       var cost = new Float32Array(size).fill(Infinity), from = new Int32Array(size).fill(-1), done = new Uint8Array(size), heap = Heap(), end = g.stops[leg + 1], last = leg + 2 === g.stops.length;
       if (!seeds) {
@@ -233,7 +247,7 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
             if (k < 0 || k >= K) continue;
             var to = (next * 16 + d) * K + k;
             if (done[to]) continue;
-            for (var m = 0, sum = 0; m < S; m++) sum += table(g.z0 + (lev + dl * (m + 0.5) / S) * g.dz - g.t[e * S + m], g.c[e * S + m]);
+            for (var m = 0, sum = 0; m < S; m++) sum += table(g.z0 + (lev + dl * (m + 0.5) / S) * g.dz - g.t[e * S + m], g.c[e * S + m], shut !== null && shut[e * S + m] === 1);
             var c = extra + L * (o.prices.road + 1 + sum / S) * dear[next];
             if (c < cost[to]) { cost[to] = c; from[to] = at; heap.push(c + rest[next], to); }
           }
@@ -243,13 +257,26 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
       stages.push({ from: from, hits: hits });
       seeds = hits;
     }
+    function at3(q) { var nd = Math.floor(q / K), node = nd >> 4; return { node: node, z: g.z0 + (q - nd * K + g.base[node]) * g.dz }; }
     // back along the parents; stages share the state at their stop
     var out = [], state = stages[stages.length - 1].hits[0][0];
     for (leg = stages.length - 1; leg >= 0; leg--) {
-      for (var f = stages[leg].from; f[state] >= 0; state = f[state]) out.push(Math.floor(state / K) >> 4);
+      for (var f = stages[leg].from; f[state] >= 0; state = f[state]) out.push(at3(state));
     }
-    out.push(g.stops[0]);
+    out.push(at3(state));
     return out.reverse();
+  }
+
+  // With bridges and tunnels: cost per metre is the cheapest of what is possible
+  // at this depth (> 0 above the terrain); shut: no earthworks there
+  function withStructures(table, o) {
+    var p = o.prices, s = o.structures, drop = o.section.pavement, bridge = p.bridge + p.each / SPREAD, tunnel = p.tunnel + p.each / SPREAD;
+    return function(depth, slope, shut) {
+      var c = shut ? Infinity : table(depth, slope), h = depth - drop;
+      if (h >= s.bridgeFrom && bridge < c) c = bridge;
+      if (-h >= s.tunnelFrom && tunnel < c) c = tunnel;
+      return c;
+    };
   }
 
   // ---- 2. tangent points ----
@@ -287,15 +314,35 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
       var grid = EARTH.layout(axis, o.section, { ds: Math.max(3, axis.length / 120), dq: 2, band: o.band }), T = new Float64Array(grid.x.length);
       for (var i = 0; i < T.length; i++) T[i] = o.terrain(grid.x[i], grid.y[i]);
       EARTH.fillGaps(grid, T);
-      var fit = GEO.fitProfile(EARTH.axisTerrain(grid, T), axis.start, axis.end, { maxGrade: o.maxGrade, h: o.minCurve });
+      var line = EARTH.axisTerrain(grid, T), v = withGrade(line);
+      if (!o.structures) return v;
+      // along the heights of the way, which knows where a bridge or tunnel is
+      var w = withGrade(line.map(function(q, i) {
+        var at = grid.slices[i], z = q.z, near = Infinity;
+        for (var k = 1; k < nodes.length; k++) {
+          var a = nodes[k - 1], b = nodes[k], dx = b.x - a.x, dy = b.y - a.y, u = Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / (dx * dx + dy * dy))), d = Math.hypot(at.x - a.x - u * dx, at.y - a.y - u * dy);
+          if (d < near) { near = d; z = a.z + u * (b.z - a.z); }
+        }
+        return { s: q.s, z: z };
+      }));
+      return w.total < v.total ? w : v;
+
+      function withGrade(line) {
+      var fit = GEO.fitProfile(line, axis.start, axis.end, { maxGrade: o.maxGrade, h: o.minCurve });
       // exactly on the terrain at both ends, not on the average of the first metres
       if (fit) [0, fit.length - 1].forEach(function(k) { var p = pts[k && pts.length - 1]; fit[k].z = Math.round(o.terrain(p.x, p.y) * 100) / 100; });
       var profile = fit && GEO.buildProfile(fit);
       if (!profile || !profile.ok) return { total: Infinity };
       var r = EARTH.compute(grid, profile, o.section, T, { bulking: o.bulking, overlaps: false });
-      if (o.blocked) r.slices.forEach(function(sl) { if (OPT.touches(o.blocked, sl)) sum += (sl.s1 - sl.s0) * 1e5; });
-      profile.points.slice(0, -1).forEach(function(p, k) { sum += Math.max(0, Math.abs(p.g2) - o.maxGrade - 0.001) * (profile.points[k + 1].s - p.s) * 1e5; });
-      return { total: OPT.costOf(r.cut, r.fill, axis.length, o.bulking, o.prices) * (1 + 0.35 * like(axis)) + sum, points: pts, grade: fit };
+      var more = sum, built = 0, made = r;
+      if (o.structures) {
+        made = OPT.place(r.slices, o, OPT.scaleOf(o, 0));
+        more += made.faults * 1e6;
+        built = OPT.structureCost(made.structures, o.prices);
+      } else if (o.blocked) r.slices.forEach(function(sl) { if (OPT.touches(o.blocked, sl)) more += (sl.s1 - sl.s0) * 1e5; });
+      profile.points.slice(0, -1).forEach(function(p, k) { more += Math.max(0, Math.abs(p.g2) - o.maxGrade - 0.001) * (profile.points[k + 1].s - p.s) * 1e5; });
+      return { total: (OPT.costOf(made.cut, made.fill, axis.length, o.bulking, o.prices) + built) * (1 + 0.35 * like(axis)) + more, points: pts, grade: fit };
+      }
     }
     var best = { total: Infinity }, P = null;
     for (var eps = 2; eps > 0.1; eps /= 1.6) {
@@ -333,40 +380,78 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
   //   section, bulking, maxGrade (decimal), minRadius, minCurve (m), prices as
   //   in route-optimize.js
   //   areas [[ring, hole, …]] not to be touched, count (routes), depth (m)
+  //   structures { bridgeFrom, tunnelFrom } or nothing, cross: as in
+  //   route-optimize.js; prices then also bridge, tunnel, each
+  //   With structures, routes without any come first, as a comparison and since
+  //   the grid is finer then; count holds for both together.
   // Generator; yields { share, text } or { route }. route: { points, grade,
-  // cost, cut, fill, length, steep, radius, topsoil }
+  // cost, cut, fill, length, steep, radius, topsoil, structures (as in the
+  // section), bridges, tunnels (m) }
   function* search(problem) {
-    var o = Object.assign({ near: 10, bulking: 1, minCurve: 500, areas: [], count: 4, depth: 8, budget: 5000 }, problem);
-    o.section = Object.assign({}, o.section, { parts: [] });
+    if (!problem.structures) { yield* deeper(problem, [], problem.count || 4); return; }
+    var found = [], count = problem.count || 4, reason = null;
+    try {
+      yield* deeper(Object.assign({}, problem, { structures: null, cross: false }), found, Math.max(1, Math.floor(count / 2)));
+    } catch (e) { reason = e; }
+    var before = found.length;
+    try {
+      yield* looking(problem, found, count);
+    } catch (e) { if (!before) throw reason && !/^No /.test(reason.message) ? reason : e; }
+  }
+
+  // Without a way near the terrain once more with higher fills and deeper cuts
+  function* deeper(problem, found, count) {
+    try {
+      yield* looking(problem, found, count);
+    } catch (e) {
+      if (problem.depth || !/^No (way|route)/.test(e.message)) throw e;
+      yield* looking(Object.assign({}, problem, { depth: DEEPER }), found, count);
+    }
+  }
+
+  // found: routes so far, [{ pts, built }]; stops at count
+  function* looking(problem, found, count) {
+    var o = Object.assign({ near: 10, bulking: 1, minCurve: 500, areas: [], depth: 8, budget: 5000 }, problem, { count: count });
+    o.section = Object.assign({}, o.section, { parts: [], structures: [] });
+    if (!o.structures) { o.structures = null; o.cross = false; }
     o.raster = problem.raster.cell;
     o.terrain = function(x, y) { return OPT.rasterAt(problem.raster, x, y); };
     o.blocked = o.areas.length ? mask(problem.raster, o.areas) : null;
     o.band = Math.max(20, Math.min(60, Math.ceil(o.depth * Math.max(o.section.slopeCut, o.section.slopeFill) * 1.3)));
     o.inside = function(x, y) { return o.points.some(function(p, i) { return i && lineDistance({ x: x, y: y }, o.points[i - 1], p) <= o.aside; }); };
     o.table = costTable(o.section, o.prices, o.depth * 2 + 2);
+    if (o.structures) {
+      // nothing is gained above the highest or below the lowest terrain
+      for (var low = Infinity, high = -Infinity, h = problem.raster.h, c = 0; c < h.length; c++) { if (h[c] < low) low = h[c]; if (h[c] > high) high = h[c]; }
+      var most = Math.max(o.depth, Math.min(MAX_HIGH, high - low));
+      o.band = OPT.bandFor(o.section, o.prices, o.structures);
+      o.up = o.prices.bridge ? Math.max(most, o.structures.bridgeFrom + 2) : most;
+      o.down = most;
+      o.table = withStructures(costTable(o.section, o.prices, most * 2 + 2), o);
+    }
     o.points.forEach(function(p, i) {
       var name = i === 0 ? 'The start' : i === o.points.length - 1 ? 'The end' : 'Point ' + (i + 1);
       if (!isFinite(o.terrain(p.x, p.y))) throw new Error('No terrain height at point ' + (i + 1));
-      if (o.blocked && o.blocked(p.x, p.y)) throw new Error(name + ' lies in a no-go area');
+      if (o.blocked && (!o.cross || i === 0 || i === o.points.length - 1) && o.blocked(p.x, p.y)) throw new Error(name + ' lies in a no-go area');
     });
     yield { share: 0, text: 'Preparing the grid' };
     var g = lattice(o);
     var lost = g.stops.findIndex(function(s) { return s < 0; });
     if (lost >= 0) throw new Error('Point ' + (lost + 1) + ' cannot be reached: too close to a no-go area or to missing terrain');
-    var dear = new Float32Array(g.N).fill(1), found = [], wide = Math.max(2.5 * g.cell, 0.06 * g.cell * Math.sqrt(g.N)), tries = o.count + 3;
+    var dear = new Float32Array(g.N).fill(1), had = found.length, wide = Math.max(2.5 * g.cell, 0.06 * g.cell * Math.sqrt(g.N)), tries = o.count - had + 3;
 
     for (var t = 0; t < tries && found.length < o.count; t++) {
-      var share = Math.max(found.length / o.count, t / tries), text = 'Route ' + (found.length + 1) + ' of up to ' + o.count;
+      var share = Math.max(found.length / o.count, t / tries), text = 'Route ' + (found.length + 1) + ' of up to ' + (problem.count || 4) + (o.structures ? ', with bridges and tunnels' : '');
       yield { share: share, text: text + ': corridor' };
       var run = way(g, o, dear), r;
       while (!(r = run.next()).done) yield { share: share, text: text + ': corridor' };
       if (!r.value) {
-        if (t) break;
+        if (t && found.length > had) break;
         throw new Error('No way found within these limits: allow a larger grade, a smaller radius or a wider search');
       }
-      var line = r.value.map(function(k) { return { x: g.X[k], y: g.Y[k] }; });
-      line[0] = { x: o.points[0].x, y: o.points[0].y };
-      line[line.length - 1] = { x: o.points[o.points.length - 1].x, y: o.points[o.points.length - 1].y };
+      var line = r.value.map(function(k) { return { x: g.X[k.node], y: g.Y[k.node], z: k.z }; });
+      Object.assign(line[0], { x: o.points[0].x, y: o.points[0].y });
+      Object.assign(line[line.length - 1], { x: o.points[o.points.length - 1].x, y: o.points[o.points.length - 1].y });
       // dearer from now on, whether this one is taken or not
       for (var k = 0; k < g.N; k++) {
         for (var m = 1, near = Infinity; m < line.length && near > wide; m++) near = Math.min(near, lineDistance({ x: g.X[k], y: g.Y[k] }, line[m - 1], line[m]));
@@ -381,13 +466,13 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
       if (!r.value) continue;
       var out = yield* refine(r.value, o, g.cell, share, text);
       if (!out) continue;
-      var pts = points(out.axis, 10);
-      if (found.some(function(f) { return apart(pts, f.pts, wide / 2) < 0.2; })) continue;
-      found.push({ pts: pts });
+      var pts = points(out.axis, 10), built = out.bridges + out.tunnels;
+      if (found.some(function(f) { return Math.abs(f.built - built) < 20 && apart(pts, f.pts, wide / 2) < 0.2; })) continue;
+      found.push({ pts: pts, built: built });
       delete out.axis;
       yield { share: found.length / o.count, text: text, route: out };
     }
-    if (!found.length) throw new Error('No route keeps these limits: allow a larger grade, a smaller radius or a wider search');
+    if (found.length === had) throw new Error('No route keeps these limits: allow a larger grade, a smaller radius or a wider search');
   }
 
   // ---- 3. and 4. ----
@@ -396,25 +481,25 @@ var ROUTE_SEARCH = (function(GEO, EARTH, OPT) {
     var last = start.points.length - 1, problem = {
       points: start.points, grade: start.grade, section: o.section, bulking: o.bulking, band: o.band, terrain: o.terrain,
       maxGrade: o.maxGrade, minCurve: o.minCurve, minRadius: start.points.map(function(p, i) { return i && i < last ? o.minRadius : 0; }),
-      radii: true, shift: 1.5 * cell, prices: o.prices, budget: o.budget, blocked: o.blocked,
+      radii: true, shift: 1.5 * cell, prices: o.prices, budget: o.budget, blocked: o.blocked, cross: o.cross, structures: o.structures,
       near: o.points.slice(1, -1).map(function(p) { return { x: p.x, y: p.y, dist: o.near }; })
     };
     var run = OPT.create(problem);
     while (run.step()) yield { share: share, text: text + ': ' + run.tried + ' variants' };
     // a limit is broken by what was found, or by a radius from the start
     if (!run.best.fine || run.best.points.some(function(p, i) { return i && i < last && p.r < o.minRadius * 0.99; })) return null;
-    var best = OPT.tidy(run.best, problem), profile = GEO.buildProfile(best.grade);
-    if (!best.axis.ok || !profile.ok) return null;
-    var fine = { ds: 1, dq: 0.5, band: o.band };
+    var best = OPT.tidy(run.best, problem), fine = { ds: 1, dq: 0.5, band: o.band };
+    if (!best.axis.ok) return null;
     while (best.axis.length / fine.ds * 2 * o.band / fine.dq > 400000) { fine.ds *= 2; fine.dq *= 2; }
-    var grid = EARTH.layout(best.axis, o.section, fine), T = new Float64Array(grid.x.length);
-    for (var i = 0; i < T.length; i++) T[i] = o.terrain(grid.x[i], grid.y[i]);
-    EARTH.fillGaps(grid, T);
-    var r = EARTH.compute(grid, profile, o.section, T, { bulking: o.bulking });
+    var m = OPT.measure(best, problem, fine);
+    if (!m) return null;
+    var r = m.result, profile = m.profile;
+    function built(type) { return r.structures.reduce(function(sum, b) { return b.type === type ? sum + b.s1 - b.s0 : sum; }, 0); }
     var bends = best.axis.elements.filter(function(e) { return e.k0; }).map(function(e) { return 1 / Math.abs(e.k0); });
     return {
       points: best.points, grade: best.grade, axis: best.axis, cut: r.cut, fill: r.fill, topsoil: r.topsoil, length: best.axis.length,
-      cost: OPT.costOf(r.cut, r.fill, best.axis.length, o.bulking, o.prices), maxCut: r.maxCut, maxFill: r.maxFill,
+      structures: m.section.structures, bridges: built('bridge'), tunnels: built('tunnel'),
+      cost: OPT.costOf(r.cut, r.fill, best.axis.length, o.bulking, o.prices) + (r.structures.length ? OPT.structureCost(r.structures, o.prices) : 0), maxCut: r.maxCut, maxFill: r.maxFill,
       radius: bends.length ? Math.min.apply(null, bends) : null,
       steep: profile.points.slice(0, -1).reduce(function(m, p) { return Math.max(m, Math.abs(p.g2)); }, 0),
       overlap: r.warnings.some(function(w) { return w.code === 'overlap'; })
