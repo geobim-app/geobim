@@ -138,7 +138,7 @@
     line.forEach(function(p, i) {
       if (i % step && i !== line.length - 1) return;
       var z = valid ? GEO.gradientAt(route.profile, p.s).z : NaN;
-      rows.push({ s: p.s, T: p.z, z: z, P: z + depth, mass: route.result ? route.result.slices[i].mass : NaN, at: route.result ? route.result.slices[i].s1 : p.s });
+      rows.push({ s: p.s, T: p.z, z: z, P: z + depth, mass: route.result ? route.result.slices[i].mass : NaN, at: route.result ? route.result.slices[i].s1 : p.s, built: route.result ? route.result.slices[i].structure : null });
     });
     return rows;
   }
@@ -160,9 +160,9 @@
       top = []; base = [];
     }
     rows.forEach(function(r, i) {
-      var f = (r.T - r.P) * sign, prev = rows[i - 1];
+      var f = r.built ? NaN : (r.T - r.P) * sign, prev = rows[i - 1];
       if (!isFinite(f)) { flush(); return; }
-      var g = prev ? (prev.T - prev.P) * sign : NaN;
+      var g = prev && !prev.built ? (prev.T - prev.P) * sign : NaN;
       if (isFinite(g) && f * g < 0) {
         var m = g / (g - f), x = X(prev.s + m * (r.s - prev.s)), y = Y(prev.T + m * (r.T - prev.T));
         top.push([x, y]); base.push([x, y]);
@@ -211,6 +211,10 @@
     el('text', { x: right, y: PAD.top - 4, class: 'sa-chart-label sa-chart-note' }, svg, 'vertical ' + num(sy / sx, sy / sx < 10 ? 1 : 0) + '×');
 
     var plot = el('g', { 'clip-path': 'url(#rdViewClip)' }, svg);
+    (route.result ? route.result.structures : []).forEach(function(b) {
+      el('rect', { x: X(b.s0), y: PAD.top, width: X(b.s1) - X(b.s0), height: H_VIEW, class: 'rd-view-structure' }, plot);
+      if (X(b.s1) - X(b.s0) > 34) el('text', { x: (X(b.s0) + X(b.s1)) / 2, y: PAD.top + H_VIEW - 6, class: 'sa-chart-label rd-view-structure-name' }, plot, b.type);
+    });
     el('path', { d: between(rows, 1, X, Y), class: 'rd-view-cut' }, plot);
     el('path', { d: between(rows, -1, X, Y), class: 'rd-view-fill' }, plot);
     el('path', { d: path(rows.filter(function(r) { return isFinite(r.T); }).map(function(r) { return [X(r.s), Y(r.T)]; })), class: 'sa-chart-line sa-chart-line-existing' }, plot);
@@ -296,7 +300,7 @@
     chart.cursor.setAttribute('x2', x);
     chart.cursor.classList.remove('hidden');
     readout('Station ' + num(row.s, 1) + ' m · terrain ' + num(row.T, 2) + ' m' +
-      (isFinite(row.z) ? ' · gradient ' + num(row.z, 2) + ' m (' + num(GEO.gradientAt(route.profile, row.s).g * 100, 1) + ' %) · ' + (dh >= 0 ? 'cut ' : 'fill ') + num(Math.abs(dh), 2) + ' m to formation' : '') +
+      (isFinite(row.z) ? ' · gradient ' + num(row.z, 2) + ' m (' + num(GEO.gradientAt(route.profile, row.s).g * 100, 1) + ' %) · ' + (row.built ? row.built + ', ' + num(Math.abs(dh), 2) + ' m ' + (dh >= 0 ? 'below' : 'above') + ' the terrain' : (dh >= 0 ? 'cut ' : 'fill ') + num(Math.abs(dh), 2) + ' m to formation') : '') +
       (isFinite(row.mass) ? ' · mass curve ' + num(row.mass) + ' m³' : ''));
     station(route, row.s);
   }

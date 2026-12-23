@@ -169,8 +169,9 @@
       el('path', { d: path(strip.map(function(p) { return [X(p.q), Y(p.t + cs.topsoil)]; }).concat(strip.slice().reverse().map(function(p) { return [X(p.q), Y(p.t)]; }))) + 'Z', class: 'rd-section-topsoil' }, plot);
     }
     var stops = [-sec.left, 0, sec.right];
-    if (sec.pavement > 0) {
-      el('path', { d: path(stops.map(function(q) { return [X(q), Y(surface(q))]; }).concat(stops.slice().reverse().map(function(q) { return [X(q), Y(surface(q) - sec.pavement)]; }))) + 'Z', class: 'rd-section-pavement' }, plot);
+    var thick = cs.structure ? Math.max(sec.pavement, 0.3) : sec.pavement;
+    if (thick > 0) {
+      el('path', { d: path(stops.map(function(q) { return [X(q), Y(surface(q))]; }).concat(stops.slice().reverse().map(function(q) { return [X(q), Y(surface(q) - thick)]; }))) + 'Z', class: 'rd-section-pavement' }, plot);
     }
     // terrain, with gaps where there are no heights
     var d = '', gap = true;
@@ -180,13 +181,13 @@
       gap = false;
     });
     el('path', { d: d, class: 'sa-chart-line sa-chart-line-existing' }, plot);
-    el('path', { d: path(pts.filter(function(p) { return p.q >= cs.qLeft - 1e-9 && p.q <= cs.qRight + 1e-9; }).map(function(p) { return [X(p.q), Y(p.r)]; })), class: 'sa-chart-line-graded' }, plot);
+    if (!cs.structure) el('path', { d: path(pts.filter(function(p) { return p.q >= cs.qLeft - 1e-9 && p.q <= cs.qRight + 1e-9; }).map(function(p) { return [X(p.q), Y(p.r)]; })), class: 'sa-chart-line-graded' }, plot);
     var cursor = el('line', { y1: PAD.top, y2: bottom, class: 'sa-chart-cursor hidden' }, svg);
     holder.replaceChildren(svg);
 
     chart = { cs: cs, svg: svg, cursor: cursor, W: W, X: X, q: function(x) { return q0 + (x - PAD.left) / f; }, q0: q0, q1: q1, pts: pts };
     byId('rdSectionStats').innerHTML =
-      '<span><b>' + num(cs.cutArea, 1) + ' m²</b> cut</span><span><b>' + num(cs.fillArea, 1) + ' m²</b> fill</span>' +
+      (cs.structure ? '<span><b>' + (cs.structure === 'bridge' ? 'Bridge' : 'Tunnel') + '</b>, no earthworks</span>' : '<span><b>' + num(cs.cutArea, 1) + ' m²</b> cut</span><span><b>' + num(cs.fillArea, 1) + ' m²</b> fill</span>') +
       '<span class="sa-profile-legend"><span class="sa-key"></span>formation <span class="sa-key sa-key-existing"></span>terrain' +
       (sec.pavement > 0 ? ' <span class="sa-sw rd-sw-pavement"></span>pavement' : '') + (cs.topsoil > 0 ? ' <span class="sa-sw rd-sw-topsoil"></span>topsoil' : '') + '</span>';
     summary();
@@ -195,7 +196,7 @@
 
   function summary() {
     var cs = chart.cs;
-    byId('rdSectionReadout').textContent = 'Station ' + num(cs.s, 1) + ' m · gradient ' + num(cs.z, 2) + ' m · earthworks ' + num(-cs.qLeft, 1) + ' m left, ' + num(cs.qRight, 1) + ' m right' +
+    byId('rdSectionReadout').textContent = 'Station ' + num(cs.s, 1) + ' m · gradient ' + num(cs.z, 2) + ' m' + (cs.structure ? '' : ' · earthworks ' + num(-cs.qLeft, 1) + ' m left, ' + num(cs.qRight, 1) + ' m right') +
       (cs.clipped ? ' · cut off at the centre of the curve' : '') + (cs.missing ? ' · terrain heights missing' : '');
   }
 

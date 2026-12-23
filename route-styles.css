@@ -220,6 +220,7 @@
   color: var(--text-secondary);
   font-size: 12px;
 }
+.rd-finder-check input { accent-color: var(--brand-teal); }
 .rd-finder-check { display: flex; align-items: center; gap: var(--space-xs); min-height: 28px; color: var(--text-secondary); font-size: 12px; }
 
 /* Five routes fit beside each other; more digits than usual scroll */
@@ -267,6 +268,10 @@
 
 .rd-view-cut { fill: var(--sa-cut); fill-opacity: 0.45; }
 .rd-view-fill { fill: var(--sa-fill); fill-opacity: 0.45; }
+
+/* Bridges and tunnels */
+.rd-view-structure { fill: var(--brand-teal); fill-opacity: 0.18; }
+.rd-view-structure-name { text-anchor: middle; }
 
 .rd-view-tangent {
   fill: none;

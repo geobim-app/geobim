@@ -17,8 +17,9 @@
 // the two modules.
 //
 // Usage:  node tools/route-check.js
-//         node tools/route-check.js 9k   leaves out the other slow case (12), and
-//         node tools/route-check.js 12   the other way round: run both at once
+//         node tools/route-check.js 9k   only this one of the slow cases 9k, 12
+//         node tools/route-check.js 12   and 13, with all quick ones: run the
+//         node tools/route-check.js 13   three at once
 // Output: one table per case with expected value, actual value, deviation and
 //         limit. Exit code 0 all within their limits, 1 otherwise.
 // ===============================
@@ -868,6 +869,120 @@ if (part('12')) {
     if (clear && on(X0 + x, Y0 + y)) wrong++;
   }
   same('Fläche mit Loch: falsch markierte Stellen', 0, wrong);
+}
+
+// ---------------------------------------------------------------- 13
+title('13 Brücken und Tunnel: Massen, Wahl der Bauwerke, Suche');
+{
+  const L = 100, B = 4, axis = straight(L), flat = () => 300, t = 0.2;
+  const sec = structures => ({ ...section({ left: 2, right: 2, topsoil: t }), parts: [], structures });
+  const br = [{ type: 'bridge', from: 30.3, to: 71.7 }], H = 3 + t, prof = level(axis, 303);
+  const full = run(axis, prof, sec([]), flat), r = run(axis, prof, sec(br), flat);
+  rel('Brücke 41,4 m im 3-m-Damm: Auftrag [m³]', (B * H + 2 * H * H) * (L - 41.4), r.fill, 1e-6);
+  rel('Oberboden nur unter dem Damm [m³]', full.topsoil * (L - 41.4) / L, r.topsoil, 1e-6);
+  abs('Länge der Brücke im Ergebnis [m]', 41.4, r.structures[0].s1 - r.structures[0].s0, 1e-6, 'm');
+  same('Bauwerke, Warnungen', '1/keine', r.structures.length + '/' + codes(r.warnings));
+  const design = E.designAt(axis, prof, sec(br), r), pt = s => G.pointAt(axis, s);
+  abs('Gelände unter der Brücke bleibt [m]', 300, design(pt(50).x, pt(50).y, 300), 1e-9, 'm');
+  abs('daneben liegt das Planum [m]', 303, design(pt(20).x, pt(20).y, 300), 1e-9, 'm');
+  same('Tunnel über dem Gelände: Warnung', 'structure-height', codes(run(axis, prof, sec([{ ...br[0], type: 'tunnel' }]), flat).warnings));
+  const cutting = run(axis, level(axis, 288), { ...sec([{ type: 'tunnel', from: 0, to: 100 }]) }, flat);
+  same('Ganze Trasse im Tunnel: Abtrag, Auftrag, Oberboden', '0/0/0', [cutting.cut, cutting.fill, cutting.topsoil].join('/'));
+  const fault = list => { try { run(axis, prof, sec(list), flat); return 'nichts'; } catch (e) { return e.message; } };
+  same('Überlappende Bauwerke: Meldung', true, /overlaps/.test(fault([br[0], { type: 'tunnel', from: 60, to: 80 }])));
+  same('Ende vor Anfang: Meldung', true, /end after/.test(fault([{ type: 'bridge', from: 60, to: 50 }])));
+
+  // choice of the structures against all 3^9 possibilities
+  let seed = 11, dearer = 0, worst = 0, chosen = 0;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let k = 0; k < 40; k++) {
+    const balance = k >= 20, prices = { cut: 8, fill: 6, away: balance ? 15 : 0, bring: balance ? 20 : 0, road: 0, bridge: 3000, tunnel: 5000, each: 20000 };
+    const o = { prices, bulking: 1, structures: { bridgeFrom: 5, tunnelFrom: 8 } }, phase = rnd() * 6, up = 10 + rnd() * 14;
+    const slices = Array.from({ length: 9 }, (x, i) => { const d = up * Math.sin(phase + i * 0.7) + rnd() * 3, a = Math.abs(d) * 4 + 2 * d * d; return { s0: i * 10, s1: i * 10 + 10, depth: d, cut: d > 0 ? a * 10 : 0, fill: d < 0 ? a * 10 : 0 }; });
+    let best = Infinity;
+    for (let c = 0; c < 3 ** 9; c++) {
+      let cut = 0, fill = 0, cost = 0, before = 0, ok = true;
+      for (let i = 0, m = c; i < 9; i++, m = Math.floor(m / 3)) {
+        const type = m % 3, s = slices[i];
+        if (type === 1 && -s.depth < 5 || type === 2 && s.depth < 8) { ok = false; break; }
+        if (!type) { cut += s.cut; fill += s.fill; } else cost += (type === 1 ? 30000 : 50000) + (type !== before ? 20000 : 0);
+        before = type;
+      }
+      if (!ok) continue;
+      const net = cut - fill;
+      best = Math.min(best, cost + cut * 8 + fill * 6 + (net > 0 ? net * prices.away : -net * prices.bring));
+    }
+    const got = O.place(slices, o, 1000);
+    if (got.structures.length) chosen++;
+    if (balance) worst = Math.max(worst, got.total / best - 1); else if (Math.abs(got.total / best - 1) > 1e-9) dearer++;
+  }
+  same('20 Zufallstrassen ohne Bilanzpreis: nicht die günstigste Wahl', 0, dearer);
+  row('20 mit Bilanzpreis: größter Mehrpreis zur besten Wahl', 0, worst * 100, worst * 100, 3, '%');
+  same('dabei Bauwerke gewählt', true, chosen > 10);
+}
+if (part('13')) {
+  const prices = { cut: 8, fill: 6, away: 15, bring: 20, road: 100, bridge: 300, tunnel: 900, each: 20000 }, structures = { bridgeFrom: 5, tunnelFrom: 10 };
+  const sec = { ...section({ pavement: 0.4, crossfall: 0.03, crossfallType: 'crown' }), parts: [], structures: [] }, at = (x, y) => ({ x: X0 + x, y: Y0 + y });
+  const find = (points, terrain, o) => {
+    const aside = 120, raster = O.corridor(G.buildAxis(points.map(p => ({ ...p, r: 0 }))), aside + 90, 2, 200000);
+    raster.h = new Float64Array(raster.nx * raster.ny).fill(NaN);
+    raster.index.forEach(k => { raster.h[k] = terrain(raster.x0 + k % raster.nx * raster.cell, raster.y0 + Math.floor(k / raster.nx) * raster.cell); });
+    const list = [];
+    for (const v of S.search({ points, raster, aside, section: sec, maxGrade: 0.08, minRadius: 20, prices, count: 2, structures, ...o })) if (v && v.route) list.push(v.route);
+    return list;
+  };
+  // own calculation of cost and rules from points, gradient and stations
+  const again = (r, terrain, p) => {
+    const axis = G.buildAxis(r.points), prof = G.buildProfile(r.grade), c = run(axis, prof, { ...sec, structures: r.structures }, terrain, { ds: 1, dq: 0.5, band: 60 });
+    const net = c.cut - c.fill, len = type => r.structures.filter(b => b.type === type).reduce((s, b) => s + b.to - b.from, 0);
+    const cost = c.cut * p.cut + c.fill * p.fill + (net > 0 ? net * p.away : -net * p.bring) + axis.length * p.road + len('bridge') * p.bridge + len('tunnel') * p.tunnel + r.structures.length * p.each;
+    const low = c.slices.filter(s => s.structure === 'bridge' && -s.depth < 4.4 || s.structure === 'tunnel' && s.depth < 9.4).length;
+    return { c, cost, broken: [codes(c.warnings) === 'keine' ? '' : codes(c.warnings), low ? 'zu niedrig' : '', prof.points.slice(0, -1).some(q => Math.abs(q.g2) > 0.0805) ? 'Neigung' : ''].join('') };
+  };
+  const line = [at(0, 0), at(600, 0)];
+
+  const valley = x => 300 - 35 * Math.exp(-((x - X0 - 300) ** 2) / 6000);
+  let list = find(line, valley), r = list.find(x => x.bridges);
+  same('Tal, Brücke billig: eine Brücke', 1, r ? r.structures.length : 0);
+  let a = again(r, valley, prices);
+  rel('Tal: Kosten nachgerechnet [€]', a.cost, r.cost, 0.5);
+  same('Tal: Regeln verletzt', '', a.broken);
+  // straight across at one level: every length of the bridge
+  let best = Infinity;
+  const ax = G.buildAxis(line.map(p => ({ ...p, r: 0 })));
+  for (const z of [296, 297, 298, 299, 300]) for (let half = 60; half <= 140; half += 5) {
+    const g = [{ s: 0, z: valley(X0), h: 0 }, { s: 150, z, h: 500 }, { s: 450, z, h: 500 }, { s: 600, z: valley(X0 + 600), h: 0 }], q = { points: line.map(p => ({ ...p, r: 0 })), grade: g, structures: [{ type: 'bridge', from: 300 - half, to: 300 + half }] };
+    const v = again(q, valley, prices);
+    if (!v.broken) best = Math.min(best, v.cost);
+  }
+  same('Tal: nicht teurer als 85 gerade Trassen mit Brücke', true, r.cost <= best * 1.005);
+  same('Tal: auch ein Umweg ohne Bauwerk dabei', true, list.some(x => !x.structures.length));
+  const dear = { ...prices, bridge: 12000, each: 50000 };
+  same('Tal, Brücke teuer: kein Bauwerk', 0, find(line, valley, { prices: dear }).reduce((s, x) => s + x.structures.length, 0));
+
+  const ridge = x => 300 + 70 * Math.exp(-((x - X0 - 300) ** 2) / 8000);
+  r = find(line, ridge).find(x => x.tunnels);
+  same('Rücken 70 m: Tunnel', 'tunnel', r ? r.structures.map(b => b.type).join() : 'keiner');
+  a = again(r, ridge, prices);
+  same('Rücken: Regeln verletzt', '', a.broken);
+
+  // river 30 m wide and 7 m below its banks, as a no-go area across everything
+  const river = x => { const d = Math.abs(x - X0 - 250); return 300 - (d < 15 ? 7 : d < 60 ? 7 * (60 - d) / 45 : 0); }, over = [at(0, 0), at(500, 0)];
+  const water = [[[[235, -900], [265, -900], [265, 900], [235, 900]].map(p => [X0 + p[0], Y0 + p[1]])]];
+  list = find(over, river, { areas: water, cross: true, prices: dear });
+  same('Fluss als Sperrfläche: Trassen mit Brücke', true, list.length > 0 && list.every(x => x.structures.length === 1));
+  const wet = Math.max(...list.map(x => again(x, river, dear).c.slices.filter(s => !s.structure && [s.qLeft, 0, s.qRight].some(q => { const e = s.x + q * Math.cos(s.az) - X0; return e > 235 && e < 265; })).length));
+  abs('Fluss: Meter Erdbau im Wasser', 0, wet, 1, 'm');
+  let text = '';
+  try { find(over, river, { areas: water, cross: false, prices: dear }); } catch (e) { text = e.message; }
+  same('Queren nicht erlaubt: Meldung', true, /^No /.test(text));
+
+  // optimiser: structures of the section stay where they are, their price counts
+  const fixed = { ...sec, structures: [{ type: 'bridge', from: 200, to: 400 }] }, q = O.create({ points: line.map(p => ({ ...p, r: 0 })), grade: [{ s: 0, z: valley(X0), h: 0 }, { s: 600, z: valley(X0 + 600), h: 0 }], section: fixed, prices, terrain: valley, maxGrade: 0.08, budget: 1500, band: 60 });
+  while (q.step());
+  a = again({ points: q.best.points, grade: q.best.grade, structures: fixed.structures }, valley, prices);
+  rel('Feste Brücke beim Optimieren: Kosten [€]', a.cost, q.best.cost, 1);
+  same('Feste Brücke: nicht teurer als vorher', true, q.best.cost <= q.first.cost);
 }
 
 console.log(`\n${count - failed} von ${count} Werten innerhalb der Grenze` + (failed ? `, ${failed} FEHLER` : ''));

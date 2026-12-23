@@ -1,12 +1,12 @@
 {
  "generated": "2026-12-23",
- "commit": "1a14741",
+ "commit": "fe8b95b",
  "commitDate": "2026-12-23",
  "branch": "staging-next-route",
  "dirty": true,
  "version": "2.1.0",
  "versionDate": "2026-12-15",
- "unreleased": 55,
+ "unreleased": 56,
  "cesium": "1.148.1",
  "counts": {
   "scripts": 139,
@@ -14,7 +14,7 @@
   "cdn": 7,
   "loaderScripts": 9,
   "jsFiles": 144,
-  "jsLines": 63077,
+  "jsLines": 63565,
   "endpoints": 19,
   "apiHelpers": 7,
   "css": 48,
@@ -1169,14 +1169,14 @@
    "purpose": "IFC/Revit filtering, element selection, property display, saved views, silhouette"
   },
   {
+   "file": "route-design.js",
+   "lines": 1347,
+   "purpose": "Panel “Route”: drawing, terrain heights, result in panel and map"
+  },
+  {
    "file": "wea-shadow.js",
    "lines": 1334,
    "purpose": "Shadow Flicker Simulation"
-  },
-  {
-   "file": "route-design.js",
-   "lines": 1270,
-   "purpose": "Panel “Route”: drawing, terrain heights, result in panel and map"
   },
   {
    "file": "sensorthings.js",
@@ -1189,7 +1189,7 @@
    "purpose": "Panel UI: icon rail, floating panels, phone layout, search bar, panel tour"
   }
  ],
- "largestShare": 0.289,
+ "largestShare": 0.288,
  "rules": [
   {
    "n": 1,
@@ -1312,9 +1312,10 @@
   },
   {
    "id": "unreleased",
-   "title": "55 Einträge unter „Unreleased“ seit 2.1.0",
+   "title": "56 Einträge unter „Unreleased“ seit 2.1.0",
    "detail": "Diese Änderungen sind committet, aber noch in keiner Version. Beim nächsten Release tragen Splash Screen, About-Dialog, CHANGELOG und FEATURES.md dieselbe Nummer.",
    "items": [
+    "Route: Brücken und Tunnel",
     "Route: Trassen zwischen Punkten suchen",
     "Route: Oberbodenabtrag und Mulde",
     "Route: Gradiente, Radien und Punkte optimieren",

@@ -172,7 +172,9 @@ var ROUTE_IFC = (function(GEO) {
       ['CutVolume', 'IFCVOLUMEMEASURE(' + real(Math.round(route.result.cut * 10) / 10) + ')'],
       ['FillVolume', 'IFCVOLUMEMEASURE(' + real(Math.round(route.result.fill * 10) / 10) + ')'],
       ['VolumeBasis', "IFCTEXT('In place, down to the formation level')"],
-      ['Status', "IFCTEXT('Concept study, not for construction')"]]);
+      ['Status', "IFCTEXT('Concept study, not for construction')"]].concat(route.result.structures && route.result.structures.length ? [['Structures', 'IFCTEXT(' + text(route.result.structures.map(function(b) {
+        return b.type + ' ' + b.s0.toFixed(1) + '-' + b.s1.toFixed(1);
+      }).join('; ')) + ')']] : []));
 
     return ['ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('ViewDefinition [Alignment-basedView]'),'2;1');",
       'FILE_NAME(' + text((o.file || 'route') + '.ifc') + ",'" + now.toISOString().slice(0, 19) + "',(''),(''),'geoBIM.app','geoBIM.app','');",

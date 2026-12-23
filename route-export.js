@@ -43,6 +43,7 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
   // slice plus one at each end, where the terrain of the nearest slice is used.
   // t is the existing terrain with its topsoil and the slopes of r end on it, so
   // the volume between both surfaces contains the topsoil.
+  // Under a bridge and above a tunnel both are the terrain.
   // Where earthworks overlap or fold behind the centre of a curve, points that
   // belong to another station are left out, as a surface has one height only.
   function surfaces(route) {
@@ -73,7 +74,7 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
         }
         ids[j] = points.length;
         last = { q: v, id: points.length };
-        points.push({ x: px, y: py, t: t, r: EARTH.levelAt(sec, z, v, t, x.ditch) });
+        points.push({ x: px, y: py, t: t, r: x.structure ? t : EARTH.levelAt(sec, z, v, t, x.ditch) });
       }
       if (before) {
         for (j = 0; j + 1 < nq; j++) {
@@ -201,15 +202,17 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
       return b.s > a.s ? a.z + (b.z - a.z) * (s - a.s) / (b.s - a.s) : a.z;
     }
     var rows = [['Station (m)', 'Easting (m)', 'Northing (m)', 'Element from here', 'Terrain (m)', 'Gradient (m)', 'Formation on axis (m)', 'Grade (%)', 'Width left (m)', 'Width right (m)',
-                 'Cut area (m²)', 'Fill area (m²)', 'Earthworks left (m)', 'Earthworks right (m)', 'Cut from start (m³)', 'Fill from start (m³)', 'Mass curve (m³)']];
+                 'Cut area (m²)', 'Fill area (m²)', 'Earthworks left (m)', 'Earthworks right (m)', 'Cut from start (m³)', 'Fill from start (m³)', 'Mass curve (m³)', 'Structure']];
     stations(route.axis, step, true).forEach(function(p) {
       var i = sliceAt(sl, p.s), x = sl[i], part = Math.max(0, Math.min(1, (p.s - x.s0) / (x.s1 - x.s0))), at = GEO.pointAt(route.axis, p.s), g = GEO.gradientAt(route.profile, p.s);
       var sec = EARTH.sectionFor(route.section, p.s), c = cut[i] + x.cut * part, f = fill[i] + x.fill * part;
       rows.push([n(p.s, 2), n(at.x, 3), n(at.y, 3), p.note || '', n(terrain(p.s, i), 3), n(g.z, 3), n(g.z + EARTH.formationOffset(sec, 0), 3), n(g.g * 100, 2), n(sec.left, 2), n(sec.right, 2),
-                 n(x.cutArea, 2), n(x.fillArea, 2), n(-x.qLeft, 2), n(x.qRight, 2), n(c, 1), n(f, 1), n(c * route.result.bulking - f, 1)]);
+                 n(x.cutArea, 2), n(x.fillArea, 2), n(-x.qLeft, 2), n(x.qRight, 2), n(c, 1), n(f, 1), n(c * route.result.bulking - f, 1), x.structure || '']);
     });
     rows.push([], ['Route', route.name], ['Coordinates', 'EPSG:' + route.crs.epsg + ' ' + route.crs.name], ['Heights', route.terrain.datum], ['Source', route.terrain.credit || route.terrain.source],
-      ['Fill from 1 m³ of cut', n(route.result.bulking, 2)], ['Topsoil stripped (m)', n(route.section.topsoil || 0, 2)], ['Topsoil (m³)', n(route.result.topsoil, 1)],
+      ['Fill from 1 m³ of cut', n(route.result.bulking, 2)], ['Topsoil stripped (m)', n(route.section.topsoil || 0, 2)], ['Topsoil (m³)', n(route.result.topsoil, 1)]);
+    route.result.structures.forEach(function(b) { rows.push([b.type === 'bridge' ? 'Bridge' : 'Tunnel', 'Station ' + n(b.s0, 1) + ' to ' + n(b.s1, 1), n(b.s1 - b.s0, 1) + ' m']); });
+    rows.push(
       ['Note', 'In-place volumes from the terrain without the topsoil down to the formation level, pavement not listed. Concept study, not for construction.']);
     return '\ufeff' + rows.map(function(r) { return r.map(cell).join(';'); }).join('\r\n') + '\r\n';
   }
@@ -251,13 +254,15 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
     // where the slopes meet the terrain, in the middle of each slice
     ['qLeft', 'qRight'].forEach(function(side) {
       var pts = [];
+      function line() { if (pts.length > 1) D.polyline3d(body, 'ROUTE_LIMITS', pts, false); pts = []; }
       sl.forEach(function(x, i) {
+        if (x.structure) { line(); return; }
         var q = grid.slices[i].q, j = 0, v = x[side], first = i * grid.nq;
         while (j < grid.nq - 2 && q[j + 1] < v) j++;
         var a = t.T[first + j], b = t.T[first + j + 1], h = q[j + 1] > q[j] ? a + (b - a) * (v - q[j]) / (q[j + 1] - q[j]) : a;
         if (isFinite(h)) pts.push(seen([x.x + v * Math.cos(x.az), x.y - v * Math.sin(x.az), EARTH.levelAt(EARTH.sectionFor(route.section, x.s), x.z, v, h, x.ditch)]));
       });
-      if (pts.length > 1) D.polyline3d(body, 'ROUTE_LIMITS', pts, false);
+      line();
     });
 
     // ticks across the axis, text on the right-hand side
@@ -281,9 +286,9 @@ var ROUTE_EXPORT = (function(GEO, EARTH) {
       'Coordinates: EPSG:' + route.crs.epsg + ' (' + route.crs.name + '), 1 drawing unit = 1 m',
       'Heights: ' + t.datum,
       'Cut ' + fix(route.result.cut, 0) + ' m3, fill ' + fix(route.result.fill, 0) + ' m3, in place, down to the formation level',
-      t.credit || t.source,
+      t.credit || t.source].concat(route.result.structures.map(function(b) { return (b.type === 'bridge' ? 'Bridge' : 'Tunnel') + ' ' + stationText(b.s0) + ' to ' + stationText(b.s1) + ', no earthworks'; }), [
       'Concept study, not for construction.'
-    ]);
+    ]));
     return D.assemble(ext, LAYERS, body);
   }
 
