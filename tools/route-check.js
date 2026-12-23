@@ -9,7 +9,7 @@
 
 // ===============================
 // Checks for route-geometry.js, route-earthworks.js, route-export.js, route-ifc.js and
-// route-trace.js against cases whose
+// route-trace.js and route-optimize.js against cases whose
 // result is known without them: closed formulas, plane geometry, a count over
 // a square grid, and the grading of the site analysis.
 //
@@ -30,6 +30,7 @@ const E = require('../route-earthworks.js');
 const X = require('../route-export.js');
 const I = require('../route-ifc.js');
 const T = require('../route-trace.js');
+const O = require('../route-optimize.js');
 
 // UTM-sized coordinates, so rounding is as in real use
 const X0 = 512345.678, Y0 = 5403210.987;
@@ -606,6 +607,90 @@ title('9j Weg nachfahren: Geraden und Bögen aus Punkten auf dem Weg');
   same('100 Zufallswege: Länge mehr als 3 % anders', 0, detour);
   abs('100 Zufallswege: mehr Tangentenpunkte als nötig', 0, more, 5);
   abs('Längste Rechnung [ms]', 0, slow, 2000, 'ms');
+}
+
+// ---------------------------------------------------------------- 9k
+title('9k Optimieren: Gradiente, Radien und Punkte');
+{
+  const prices = { cut: 8, fill: 6, away: 15, bring: 20, road: 100 };
+  const cost = r => O.costOf(r.cut, r.fill, r.length, 1, prices);
+  // volumes on the fine grid, as the panel calculates them in the end
+  const fine = (q, points, grade) => {
+    const axis = G.buildAxis(points), grid = E.layout(axis, q.section), T = Float64Array.from(grid.x, (x, i) => q.terrain(x, grid.y[i])), p = G.buildProfile(grade), r = E.compute(grid, p, q.section, T);
+    return { cut: r.cut, fill: r.fill, length: axis.length, steep: Math.max(...p.points.slice(0, -1).map(x => Math.abs(x.g2))), curve: Math.min(...p.points.map(x => x.type && Math.abs(x.g2 - x.g1) > 0.001 ? x.h : Infinity)) };
+  };
+  const run = q => { const o = O.create(q); while (o.step()); const t = O.tidy(o.best, q); return Object.assign(t, { r: fine(q, t.points, t.grade), tried: o.tried }); };
+  const base = { prices, section: { ...section({ pavement: 0.4, crossfall: 0.03, crossfallType: 'crown' }), parts: [] }, maxGrade: 0.12, minCurve: 300 };
+
+  abs('Kosten: Überschuss 100 m³, Auflockerung 1,25 [€]', 500 * 8 + 525 * 6 + 80 * 15 + 200 * 100, O.costOf(500, 525, 200, 1.25, prices), 1e-9, '€');
+  abs('Kosten: es fehlen 50 m³ [€]', 100 * 8 + 150 * 6 + 50 * 20, O.costOf(100, 150, 0, 1, prices), 1e-9, '€');
+
+  const straight = [{ x: 0, y: 0, r: 0 }, { x: 160, y: 0, r: 0 }];
+  const even = { ...base, section: { ...section({}), parts: [] }, points: straight, terrain: x => 300 + 0.04 * x, grade: [{ s: 0, z: 300, h: 0 }, { s: 70, z: 306, h: 300 }, { s: 160, z: 306.4, h: 0 }] };
+  let a = run(even);
+  abs('Ebener Hang: kein Erdbau übrig [m³]', 0, a.r.cut + a.r.fill, 0.5, 'm³');
+
+  // every height, station and radius of one grade point tried out
+  const hill = { ...base, points: straight, terrain: x => 300 + 5 * Math.exp(-(((x - 60) / 35) ** 2)) + 0.05 * x };
+  const z0 = hill.terrain(0), z1 = hill.terrain(160);
+  hill.grade = [{ s: 0, z: z0, h: 0 }, { s: 80, z: (z0 + z1) / 2, h: 300 }, { s: 160, z: z1, h: 0 }];
+  let best = Infinity;
+  {
+    const axis = G.buildAxis(straight), grid = E.layout(axis, hill.section, { ds: 4, dq: 1 }), T = Float64Array.from(grid.x, x => hill.terrain(x));
+    for (let s = 20; s <= 140; s += 5) for (let z = z0 - 3; z <= z0 + 9; z += 0.2) for (const h of [300, 600]) {
+      const p = G.buildProfile([hill.grade[0], { s, z, h }, hill.grade[2]]);
+      if (!p.ok || p.points.slice(0, -1).some(x => Math.abs(x.g2) > 0.12)) continue;
+      best = Math.min(best, cost({ ...E.compute(grid, p, hill.section, T, { overlaps: false }), length: 160 }));
+    }
+  }
+  a = run(hill);
+  same('Kuppe: nicht teurer als alles durchprobiert', true, cost(a.r) <= best * 1.002);
+  same('Zweiter Lauf gibt dasselbe', JSON.stringify(a.grade), JSON.stringify(run(hill).grade));
+
+  // a hill beside the route: positions and radii of the tangent point tried out,
+  // each with the gradient optimised
+  const bend = { ...base, terrain: (x, y) => 300 + 6 * Math.exp(-((x - 100) ** 2 + (y - 25) ** 2) / 900), points: [{ x: 0, y: 0, r: 0 }, { x: 100, y: 20, r: 60 }, { x: 200, y: 0, r: 0 }], minRadius: [0, 40, 0] };
+  const start = G.buildAxis(bend.points);
+  bend.grade = [{ s: 0, z: bend.terrain(0, 0), h: 0 }, { s: start.length / 2, z: 303, h: 300 }, { s: start.length, z: bend.terrain(200, 0), h: 0 }];
+  best = Infinity;
+  for (const dx of [-7, 0, 7]) for (const dy of [-9.9, -7, 0, 7]) for (const r of [40, 100, 200]) {
+    if (Math.hypot(dx, dy) > 10) continue;
+    const pts = [bend.points[0], { x: 100 + dx, y: 20 + dy, r }, bend.points[2]], ax = G.buildAxis(pts);
+    if (!ax.ok) continue;
+    const g = bend.grade.map((p, i) => ({ ...p, s: ax.length * i / 2 }));
+    best = Math.min(best, cost(run({ ...bend, points: pts, grade: g, budget: 1500 }).r));
+  }
+  a = run({ ...bend, radii: true, shift: 10 });
+  same('Hügel neben der Trasse: nicht teurer als durchprobiert', true, cost(a.r) <= best * 1.005);
+  abs('Punkt höchstens 10 m verschoben [m]', 10, Math.hypot(a.points[1].x - 100, a.points[1].y - 20), 0.02, 'm');
+
+  // random terrain
+  let seed = 3, worse = 0, dearer = 0, broken = 0;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let i = 0; i < 5; i++) {
+    const c = Array.from({ length: 6 }, () => [rnd() * 300, rnd() * 160 - 80, 25 + rnd() * 50, (rnd() - 0.5) * 10]), slope = (rnd() - 0.5) * 0.1;
+    const q = { ...base, maxGrade: 0.1, minCurve: 500, minRadius: [0, 35, 35, 0], terrain: (x, y) => 300 + slope * x + c.reduce((s, k) => s + k[3] * Math.exp(-((x - k[0]) ** 2 + (y - k[1]) ** 2) / k[2] ** 2), 0),
+      points: [[0, 0, 0], [100, (rnd() - 0.5) * 80, 40], [200, (rnd() - 0.5) * 80, 40], [300, 0, 0]].map(p => ({ x: p[0], y: p[1], r: p[2] })) };
+    const axis = G.buildAxis(q.points), grid = E.layout(axis, q.section), T = Float64Array.from(grid.x, (x, k) => q.terrain(x, grid.y[k]));
+    q.grade = G.fitProfile(E.axisTerrain(grid, T), axis.start, axis.end, { maxGrade: 0.1 });
+    const before = cost(fine(q, q.points, q.grade)), one = run(q), all = run({ ...q, radii: true, shift: 15 });
+    if (cost(one.r) > before * 1.001 || cost(all.r) > before * 1.001) worse++;
+    if (cost(all.r) > cost(one.r) * 1.005) dearer++;
+    [one, all].forEach(x => {
+      const ends = x.grade[0].z === q.grade[0].z && x.grade[x.grade.length - 1].z === q.grade[q.grade.length - 1].z;
+      if (!ends || x.r.steep > 0.1005 || x.r.curve < 490 || x.points.some((p, k) => Math.hypot(p.x - q.points[k].x, p.y - q.points[k].y) > 15.02 || p.r < q.minRadius[k])) broken++;
+    });
+  }
+  same('5 Zufallsgelände: teurer als vorher', 0, worse);
+  same('5 Zufallsgelände: mehr Freiheit, aber teurer', 0, dearer);
+  same('5 Zufallsgelände: Regel oder Ende verletzt', 0, broken);
+
+  // strip of terrain heights around the axis
+  const axis = G.buildAxis([[0, 0, 0], [90, 40, 45], [170, -30, 60], [300, 10, 0]].map(p => ({ x: X0 + p[0], y: Y0 + p[1], r: p[2] }))), strip = O.corridor(axis, 22, 2, 250000), plane = (x, y) => 300 + 0.05 * (x - X0) - 0.03 * (y - Y0);
+  strip.h = new Float64Array(strip.nx * strip.ny).fill(NaN);
+  strip.index.forEach(k => { strip.h[k] = plane(strip.x0 + (k % strip.nx) * strip.cell, strip.y0 + Math.floor(k / strip.nx) * strip.cell); });
+  const pts = E.layout(axis, base.section, { band: 20 });
+  abs('Geländestreifen: größter Fehler auf einer Ebene [m]', 0, Math.max(...Array.from(pts.x, (x, i) => Math.abs(O.rasterAt(strip, x, pts.y[i]) - plane(x, pts.y[i])))), 1e-6, 'm');
 }
 
 // ---------------------------------------------------------------- 10

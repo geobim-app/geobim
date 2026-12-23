@@ -285,6 +285,7 @@ var ROUTE_EARTHWORKS = (function(GEO) {
   // T: terrain heights for grid.x / grid.y in the same order, NaN = unknown.
   // opts.bulking: factor on the cut in the mass curve, i.e. how much fill one
   // m³ of cut makes once it is compacted again (default 1).
+  // opts.overlaps: false leaves out the search for overlaps (route-optimize.js).
   //
   // Per slice: stations s0 / s1 / s, gradient z, cutArea / fillArea (m²),
   // cut / fill (m³), qLeft / qRight (outer limits of the earthworks, at least
@@ -325,7 +326,7 @@ var ROUTE_EARTHWORKS = (function(GEO) {
       });
     });
     res.net = res.cut - res.fill;
-    markOverlaps(axis, res.slices);
+    if (!opts || opts.overlaps !== false) markOverlaps(axis, res.slices);
     [['curve-clipped', 'clipped'], ['overlap', 'overlap'], ['band-too-small', 'bandHit'], ['no-terrain', 'missing']].forEach(function(w) {
       var list = ranges(res.slices, function(sl) { return sl[w[1]]; });
       if (list.length) res.warnings.push({ code: w[0], ranges: list });
