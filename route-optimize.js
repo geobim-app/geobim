@@ -76,6 +76,13 @@ var ROUTE_OPTIMIZE = (function(GEO, EARTH) {
     }
   }
 
+  // Do road or slopes of a slice (route-earthworks.js) lie on a blocked place?
+  function touches(blocked, sl) {
+    return [sl.qLeft, (sl.qLeft - sl.left) / 2, -sl.left, 0, sl.right, (sl.qRight + sl.right) / 2, sl.qRight].some(function(q) {
+      return blocked(sl.x + q * Math.cos(sl.az), sl.y - q * Math.sin(sl.az));
+    });
+  }
+
   // problem:
   //   points [{ x, y, r }], grade [{ s, z, h }], section, bulking
   //   terrain(x, y) → height or NaN
@@ -83,6 +90,8 @@ var ROUTE_OPTIMIZE = (function(GEO, EARTH) {
   //   shift (m, 0 = points stay), radii (true: may change)
   //   prices { cut, fill, away, bring (per m³), road (per m) }
   //   band, budget (variants)
+  //   near [{ x, y, dist }] places the axis has to pass within dist (m)
+  //   blocked(x, y) → true where neither road nor slopes may lie
   // → { step(), done, tried, first, best }: step() tries a few variants; best =
   // { points, grade, cost, cut, fill, length }, costs on the coarser grid
   function create(problem) {
@@ -106,7 +115,11 @@ var ROUTE_OPTIMIZE = (function(GEO, EARTH) {
       if (missing0 === null) missing0 = gaps;
       else if (gaps > missing0 + 0.01) return null;                // leaves the known terrain
       if (gaps) EARTH.fillGaps(grid, T);
-      return { axis: axis, grid: grid, T: T, line: EARTH.axisTerrain(grid, T) };
+      var miss = (o.near || []).reduce(function(sum, p) {
+        var at = GEO.locate(axis, p.x, p.y);
+        return sum + (at ? Math.max(0, Math.abs(at.q) - p.dist) : 100);
+      }, 0);
+      return { axis: axis, grid: grid, T: T, line: EARTH.axisTerrain(grid, T), miss: miss };
     }
 
     // Terrain around the share u of the length, averaged
@@ -136,7 +149,8 @@ var ROUTE_OPTIMIZE = (function(GEO, EARTH) {
         if (i + 1 < profile.points.length) rules += Math.max(0, Math.abs(p.g2) - o.maxGrade + 0.0002) * (profile.points[i + 1].s - p.s) * 20;
         if (p.type && Math.abs(p.g2 - p.g1) > 0.001 && p.h < o.minCurve) rules += Math.abs(p.g2 - p.g1) * (o.minCurve - p.h) / 10;
       });
-      r.slices.forEach(function(sl) { if (sl.bandHit || sl.clipped) rules += (sl.s1 - sl.s0) * 0.02; });
+      r.slices.forEach(function(sl) { if (sl.bandHit || sl.clipped || o.blocked && touches(o.blocked, sl)) rules += (sl.s1 - sl.s0) * 0.02; });
+      rules += v.A.miss * 0.05;
       v.rules = rules;
       var net = r.cut * o.bulking - r.fill, extra = 0;
       if (soft > 0) {
@@ -338,17 +352,18 @@ var ROUTE_OPTIMIZE = (function(GEO, EARTH) {
     var axis = GEO.buildAxis(pts, o.start || 0);
     if (!axis.ok) { pts = best.points; axis = GEO.buildAxis(pts, o.start || 0); }
     var n = best.grade.length - 1, len = best.grade[n].s - best.grade[0].s;
-    function grade(step) {
+    function grade(step, share) {
       return best.grade.map(function(p, i) {
         var s = axis.start + (p.s - best.grade[0].s) / len * axis.length;
-        return { s: i === 0 ? axis.start : i === n ? axis.end : Math.round(s * 10) / 10, z: Math.round(p.z * 100) / 100, h: i && i < n ? step ? Math.floor(p.h / step) * step : p.h : 0 };
+        return { s: i === 0 ? axis.start : i === n ? axis.end : Math.round(s * 10) / 10, z: Math.round(p.z * 100) / 100, h: i && i < n ? step ? Math.floor(p.h / step) * step : p.h * share : 0 };
       });
     }
-    var g = [10, 1, 0].map(grade).find(function(x) { return GEO.buildProfile(x).ok; });
+    // curves that touch each other may not fit any more after the rounding
+    var g = [[10], [1], [0, 1], [0, 0.98], [0, 0.9], [0, 0.5]].map(function(a) { return grade(a[0], a[1]); }).find(function(x) { return GEO.buildProfile(x).ok; });
     return { points: pts, grade: g || best.grade, axis: axis };
   }
 
-  return { create: create, tidy: tidy, costOf: costOf, corridor: corridor, rasterAt: rasterAt };
+  return { create: create, tidy: tidy, costOf: costOf, corridor: corridor, rasterAt: rasterAt, touches: touches };
 })(typeof ROUTE_GEOMETRY !== 'undefined' ? ROUTE_GEOMETRY : require('./route-geometry.js'),
    typeof ROUTE_EARTHWORKS !== 'undefined' ? ROUTE_EARTHWORKS : require('./route-earthworks.js'));
 

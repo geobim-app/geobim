@@ -9,7 +9,7 @@
 
 // ===============================
 // Checks for route-geometry.js, route-earthworks.js, route-export.js, route-ifc.js and
-// route-trace.js and route-optimize.js against cases whose
+// route-trace.js, route-optimize.js and route-search.js against cases whose
 // result is known without them: closed formulas, plane geometry, a count over
 // a square grid, and the grading of the site analysis.
 //
@@ -17,6 +17,8 @@
 // the two modules.
 //
 // Usage:  node tools/route-check.js
+//         node tools/route-check.js 9k   leaves out the other slow case (12), and
+//         node tools/route-check.js 12   the other way round: run both at once
 // Output: one table per case with expected value, actual value, deviation and
 //         limit. Exit code 0 all within their limits, 1 otherwise.
 // ===============================
@@ -31,11 +33,13 @@ const X = require('../route-export.js');
 const I = require('../route-ifc.js');
 const T = require('../route-trace.js');
 const O = require('../route-optimize.js');
+const S = require('../route-search.js');
 
 // UTM-sized coordinates, so rounding is as in real use
 const X0 = 512345.678, Y0 = 5403210.987;
 
 let failed = 0, count = 0;
+const part = name => !process.argv[2] || process.argv[2] === name;
 function title(t) {
   console.log('\n' + t);
   console.log('  ' + 'Größe'.padEnd(50) + 'Soll'.padStart(24) + 'Ist'.padStart(24) + 'Abweichung'.padStart(14) + 'Grenze'.padStart(12));
@@ -610,8 +614,8 @@ title('9j Weg nachfahren: Geraden und Bögen aus Punkten auf dem Weg');
 }
 
 // ---------------------------------------------------------------- 9k
-title('9k Optimieren: Gradiente, Radien und Punkte');
-{
+if (part('9k')) {
+  title('9k Optimieren: Gradiente, Radien und Punkte');
   const prices = { cut: 8, fill: 6, away: 15, bring: 20, road: 100 };
   const cost = r => O.costOf(r.cut, r.fill, r.length, 1, prices);
   // volumes on the fine grid, as the panel calculates them in the end
@@ -788,6 +792,82 @@ title('11 Oberbodenabtrag und Mulde: Handrechnung, Bogen nach Guldin, gezeichnet
     net += ((q.x - p.x) * (s.y - p.y) - (q.y - p.y) * (s.x - p.x)) / 2 * (p.t - p.r + q.t - q.r + s.t - s.r) / 3;
   }
   rel('Export: Volumen zwischen den Flächen, Damm [m³]', r.cut - r.fill + r.topsoil - 2 * 2 * t * t / 2 * L, net, 0.01);
+}
+
+// ---------------------------------------------------------------- 12
+if (part('12')) {
+  title('12 Trassen zwischen Punkten suchen');
+  const prices = { cut: 8, fill: 6, away: 15, bring: 20, road: 100 }, sec = { ...section({ pavement: 0.4, crossfall: 0.03, crossfallType: 'crown' }), parts: [] };
+  const find = (points, terrain, o) => {
+    const aside = o && o.aside || 150, raster = O.corridor(G.buildAxis(points.map(p => ({ ...p, r: 0 }))), aside + 40, 2, 200000);
+    raster.h = new Float64Array(raster.nx * raster.ny).fill(NaN);
+    raster.index.forEach(k => { raster.h[k] = terrain(raster.x0 + k % raster.nx * raster.cell, raster.y0 + Math.floor(k / raster.nx) * raster.cell); });
+    const list = [];
+    for (const v of S.search({ points, raster, aside, section: sec, maxGrade: 0.1, minRadius: 20, prices, count: 2, ...o })) if (v && v.route) list.push(v.route);
+    return list;
+  };
+  const at = (x, y) => ({ x: X0 + x, y: Y0 + y }), line = [at(0, 0), at(400, 0)], fault = f => { try { f(); return 'nichts'; } catch (e) { return e.message; } };
+  // everything a route has to keep, worked out from its points alone
+  const broken = (r, points, terrain, o) => {
+    const axis = G.buildAxis(r.points), n = r.points.length - 1, p = G.buildProfile(r.grade), out = [], ends = [points[0], points[points.length - 1]];
+    if (!axis.ok || !p.ok) return ['ungültig'];
+    ends.forEach((q, i) => { const e = r.points[i ? n : 0]; if (Math.hypot(q.x - e.x, q.y - e.y) > 1e-6) out.push('Ende'); if (Math.abs(r.grade[i ? r.grade.length - 1 : 0].z - terrain(q.x, q.y)) > 0.1) out.push('Endhöhe'); });
+    if (r.points.some((q, i) => i && i < n && q.r < 19.99)) out.push('Radius');
+    if (p.points.some((q, i) => i + 1 < p.points.length && Math.abs(q.g2) > 0.1005)) out.push('Neigung');
+    points.slice(1, -1).forEach(q => { let d = Infinity; for (let s = 0; s <= axis.length; s += 0.5) { const a = G.pointAt(axis, axis.start + s); d = Math.min(d, Math.hypot(a.x - q.x, a.y - q.y)); } if (d > 10.3) out.push('Punkt ' + d.toFixed(1)); });
+    if (o && o.box) {
+      const c = run(axis, p, sec, terrain, { ds: 1, dq: 0.5, band: 40 });
+      if (c.slices.some(s => { for (let q = s.qLeft; q <= s.qRight; q += 0.5) { const x = s.x + q * Math.cos(s.az) - X0, y = s.y - q * Math.sin(s.az) - Y0; if (x > o.box[0] && x < o.box[2] && y > o.box[1] && y < o.box[3]) return true; } return false; })) out.push('Sperrfläche');
+    }
+    return out;
+  };
+
+  let list = find(line, () => 300);
+  abs('Ebene: kürzeste Trasse [m]', 400, list[0].length, 0.5, 'm');
+  same('Ebene: zweite Trasse gefunden, länger', true, list.length === 2 && list[1].length > 400);
+
+  // 80 m of rise at 10 % need 800 m, more than the 400 m in between
+  const slope = x => 300 + 0.2 * (x - X0);
+  list = find(line, slope, { aside: 200 });
+  same('Hang 20 %, höchstens 10 %: Länge 800 bis 900 m', true, Math.min(...list.map(r => r.length)) > 795 && Math.min(...list.map(r => r.length)) < 900);
+  same('Hang 20 %: Regeln verletzt', '', list.flatMap(r => broken(r, line, slope)).join());
+  same('Schmaler Streifen: Meldung statt Trasse', true, /No way found/.test(fault(() => find(line, slope, { aside: 20 }))));
+
+  // hill in the way: not dearer than every route with one bend, gradient optimised
+  const hill = (x, y) => 300 + 25 * Math.exp(-((x - X0 - 200) ** 2 + (y - Y0 - 15) ** 2) / 5000);
+  list = find(line, hill, { count: 3 });
+  let best = Infinity;
+  for (const dy of [-140, -110, -80, -50, -25, 0, 40, 70, 100, 130]) for (const r of [30, 100]) {
+    const pts = [{ ...line[0], r: 0 }, { ...at(200, dy), r }, { ...line[1], r: 0 }], ax = G.buildAxis(pts);
+    if (!ax.ok) continue;
+    const g = G.fitProfile(E.axisTerrain(...(q => [q, Float64Array.from(q.x, (x, i) => hill(x, q.y[i]))])(E.layout(ax, sec))), ax.start, ax.end, { maxGrade: 0.1 });
+    const q = O.create({ points: pts, grade: g, section: sec, prices, terrain: hill, maxGrade: 0.1, budget: 1200 });
+    while (q.step());
+    if (q.best.fine) best = Math.min(best, q.best.cost);
+  }
+  same('Hügel: nicht teurer als 20 Trassen mit einem Knick', true, Math.min(...list.map(r => r.cost)) <= best * 1.005);
+  same('Hügel: Regeln verletzt', '', list.flatMap(r => broken(r, line, hill)).join());
+  same('Zweiter Lauf gibt dasselbe', true, JSON.stringify(list) === JSON.stringify(find(line, hill, { count: 3 })));
+
+  // no-go area across the straight line and a point to pass
+  const box = [120, -200, 170, 60], ring = [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]]].map(p => [p[0] + X0, p[1] + Y0]);
+  const wavy = (x, y) => 300 + 3 * Math.sin((x - X0) / 50) + 3 * Math.cos((y - Y0) / 40), three = [at(0, 0), at(260, 70), at(400, 0)];
+  list = find(three, wavy, { areas: [[ring]], count: 3 });
+  same('Sperrfläche und Zwischenpunkt: Regeln verletzt', '0/', list.filter(r => !r).length + '/' + list.flatMap(r => broken(r, three, wavy, { box })).join());
+  same('Sperrfläche: mehrere Trassen', true, list.length > 1);
+  same('Start in der Sperrfläche: Meldung', true, /start lies in a no-go/.test(fault(() => find([at(140, 0), at(400, 0)], wavy, { areas: [[ring]] }))));
+
+  // mask: everything inside is marked, nothing farther than one cell outside, hole stays free
+  const r = { x0: X0, y0: Y0, cell: 2, nx: 100, ny: 100 }, sq = (a, b) => [[a, a], [b, a], [b, b], [a, b]].map(p => [X0 + p[0], Y0 + p[1]]);
+  const on = S.mask(r, [[sq(31, 149), sq(71, 109)]]);
+  let wrong = 0;
+  for (let x = 1; x < 197; x++) for (let y = 1; y < 197; y++) {
+    const d = Math.max(Math.abs(x - 90), Math.abs(y - 90));              // from the common centre
+    const inside = d < 59 && d > 19, clear = d > 59 + 3 || d < 19 - 3;
+    if (inside && !on(X0 + x, Y0 + y) && d < 57 && d > 21) wrong++;
+    if (clear && on(X0 + x, Y0 + y)) wrong++;
+  }
+  same('Fläche mit Loch: falsch markierte Stellen', 0, wrong);
 }
 
 console.log(`\n${count - failed} von ${count} Werten innerhalb der Grenze` + (failed ? `, ${failed} FEHLER` : ''));

@@ -89,14 +89,18 @@
   // ROUTES
   // ===============================
 
+  // Projected system and height source for a place [lon, lat]
+  async function systemFor(at) {
+    var nl = !!(SA.inNetherlands && SA.inNetherlands(at[0], at[1])), crs = await GEOBIM_PROJ.systemAt(at[1], at[0], nl);
+    if (!crs) throw new Error('No projected coordinates here');
+    return { crs: crs, source: nl && SA.heightSources.ahn ? 'ahn' : SA.settings.source };
+  }
+
   async function addRoute(deg, traced) {
     var run = loads;
     try {
-      var mid = deg[Math.floor(deg.length / 2)];
-      var nl = !!(SA.inNetherlands && SA.inNetherlands(mid[0], mid[1]));
-      var crs = await GEOBIM_PROJ.systemAt(mid[1], mid[0], nl);
+      var sys = await systemFor(deg[Math.floor(deg.length / 2)]), crs = sys.crs;
       if (run !== loads) return null;
-      if (!crs) throw new Error('No projected coordinates here');
       var pts = deg.map(function(d) { var p = crs.forward(d[0], d[1]); return { x: p[0], y: p[1], r: 0, h: d[2] }; });
       var radii = GEO.fitRadii(pts, START_RADIUS);
       pts.forEach(function(p, i) { p.r = radii[i]; });
@@ -109,7 +113,7 @@
         grade: [], auto: true, maxGrade: START_GRADE, profile: null,
         section: Object.assign(EARTH.defaults(), { parts: [] }), bulking: 1,
         design: Object.assign({}, START_DESIGN), suggested: null,
-        source: nl && SA.heightSources.ahn ? 'ahn' : SA.settings.source,
+        source: sys.source,
         band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: [],
         trace: trace,     // { points: [{ x, y, h }], tolerance } or null
         show3d: true      // in the terrain, see route-terrain.js
@@ -231,6 +235,17 @@
       source: st.source === 'active' || SA.heightSources[st.source] ? st.source : 'mapterhorn',
       band: BAND, terrain: null, result: null, error: null, job: null, entities: [], markers: [], show3d: st.show3d !== false
     };
+  }
+
+  // Adds one route given as in a stored state, opens it
+  async function addStored(st) {
+    var run = loads, route = await readRoute(st);
+    if (run !== loads) return null;
+    RD.routes.push(route);
+    openRoute = route.id;
+    openTab = 'axis';
+    await update(route);
+    return route;
   }
 
   // Replaces all routes. Resolves a list of problems
@@ -609,13 +624,14 @@
   // ===============================
 
   // trace: the points lie on the track instead of being tangent points
-  function startDraw(trace) {
+  // other: points for another module, { name, hint, least, done(points) }
+  function startDraw(trace, other) {
     if (!viewer()) return;
     if (BimViewer.clipping && BimViewer.clipping.isDrawing) { status('Finish or cancel the clipping polygon first', 'error'); return; }
     if (SA.drawing) SA.stopDraw();
     stopDraw();
     status('');
-    var d = RD.drawing = { trace: trace === true, points: [], mouse: null, lastRight: 0, markers: [] };
+    var d = RD.drawing = { trace: trace === true, other: other || null, points: [], mouse: null, lastRight: 0, markers: [] };
     d.handler = new Cesium.ScreenSpaceEventHandler(viewer().scene.canvas);
     d.preview = ds().entities.add({
       polyline: {
@@ -642,7 +658,7 @@
     var d = RD.drawing;
     if (!d) return;
     var now = Date.now();
-    if (right && now - d.lastRight < DOUBLE_CLICK_MS && d.points.length > 1) { finishDraw(); return; }
+    if (right && now - d.lastRight < DOUBLE_CLICK_MS && d.points.length >= least()) { finishDraw(); return; }
     d.lastRight = right ? now : 0;
     var c = kit.pickSurface(pos);
     if (!c) { status('No surface at this point', 'error'); return; }
@@ -678,11 +694,14 @@
     requestRender();
   }
 
+  function least() { return RD.drawing.other ? RD.drawing.other.least : 2; }
+
   function finishDraw() {
     var d = RD.drawing;
-    if (!d || d.points.length < 2) return;
+    if (!d || d.points.length < least()) return;
     var pts = d.points, trace = d.trace;
     stopDraw();
+    if (d.other) return d.other.done(pts);
     return addRoute(pts, trace);
   }
 
@@ -705,15 +724,15 @@
   }
 
   function updateDrawBar() {
-    var n = RD.drawing.points.length;
-    byId('rdDrawText').textContent = (RD.drawing.trace ? 'Track · ' : 'Route · ') + n + ' point' + (n === 1 ? '' : 's') +
+    var n = RD.drawing.points.length, other = RD.drawing.other;
+    byId('rdDrawText').textContent = other ? other.name + ' · ' + n + ' point' + (n === 1 ? '' : 's') + ' — ' + other.hint + ', double right-click or Enter finishes' : (RD.drawing.trace ? 'Track · ' : 'Route · ') + n + ' point' + (n === 1 ? '' : 's') +
       (RD.drawing.trace ? ' — right-click or tap along the middle of the track, closer together in curves' : ' — right-click or tap adds points') + ', double right-click or Enter finishes';
-    drawBar.querySelector('[data-route="draw-finish"]').disabled = n < 2;
+    drawBar.querySelector('[data-route="draw-finish"]').disabled = n < least();
   }
 
   function renderDrawState() {
     [['rdDraw', false], ['rdTrace', true]].forEach(function(t) {
-      var b = byId(t[0]), on = !!RD.drawing && RD.drawing.trace === t[1];
+      var b = byId(t[0]), on = !!RD.drawing && !RD.drawing.other && RD.drawing.trace === t[1];
       if (!b) return;
       b.classList.toggle('sa-active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -1057,7 +1076,7 @@
       case 'draw':
       case 'trace':
         a = b.dataset.route === 'trace';
-        if (RD.drawing && RD.drawing.trace === a) stopDraw(); else startDraw(a);
+        if (RD.drawing && !RD.drawing.other && RD.drawing.trace === a) stopDraw(); else startDraw(a);
         b.blur();                                  // Enter and Esc belong to the drawing
         return;
       case 'draw-undo': undoPoint(); return;
@@ -1219,6 +1238,11 @@
   RD.newJob = newJob;
   RD.heightsAt = heightsAt;
   RD.changedAxis = changedAxis;
+  // For route-search-ui.js
+  RD.systemFor = systemFor;
+  RD.addStored = addStored;
+  RD.dataSource = ds;
+  RD.busyElsewhere = busyElsewhere;
   // For route-export.js
   RD.tabs = TABS;
   RD.status = status;
