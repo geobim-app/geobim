@@ -81,7 +81,7 @@
 
   // Terrain of the strip in which variants may lie, as a function (x, y)
   async function terrainAround(route, s, job) {
-    var sec = route.section, edge = sec.parts.reduce(function(m, p) { return Math.max(m, p.left, p.right); }, Math.max(sec.left, sec.right));
+    var sec = route.section, edge = sec.parts.reduce(function(m, p) { return Math.max(m, p.left, p.right); }, Math.max(sec.left, sec.right)) + Math.max(ROUTE_EARTHWORKS.ditchWidth(sec, 'left'), ROUTE_EARTHWORKS.ditchWidth(sec, 'right'));
     var half = edge + route.band + (s.change === 'grade' ? 0 : 15) + (s.change === 'points' ? s.shift : 0);
     var r = ROUTE_OPTIMIZE.corridor(route.axis, half, CELL, MAX_CELLS);
     var x = r.index.map(function(k) { return r.x0 + (k % r.nx) * r.cell; }), y = r.index.map(function(k) { return r.y0 + Math.floor(k / r.nx) * r.cell; });

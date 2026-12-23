@@ -47,6 +47,7 @@
   var START_RADIUS = 20;         // m
   // Starting values for suggested radii, all editable, not from a standard
   var START_DESIGN = { speed: 30, friction: 0.15, vehicle: 15, deviation: 2 };
+  var DITCHES = [['none', 'None'], ['both', 'Both sides'], ['left', 'Left'], ['right', 'Right']];
   var START_TOLERANCE = 1;       // m, traced points may be this far from the axis
   var START_GRADE = 0.10;        // largest grade, decimal
   var MAX_LENGTH = 20000;        // m
@@ -178,7 +179,7 @@
       };
       if (r.optimize) out.optimize = Object.assign({}, r.optimize);
       if (r.trace) out.trace = { tolerance: r.trace.tolerance, points: r.trace.points.map(function(p) { return { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 }; }) };
-      if (r.result) out.summary = { lengthM: Math.round(r.axis.length * 100) / 100, cutM3: Math.round(r.result.cut), fillM3: Math.round(r.result.fill), source: r.terrain.source, datum: r.terrain.datum };
+      if (r.result) out.summary = { lengthM: Math.round(r.axis.length * 100) / 100, cutM3: Math.round(r.result.cut), fillM3: Math.round(r.result.fill), topsoilM3: Math.round(r.result.topsoil), source: r.terrain.source, datum: r.terrain.datum };
       return out;
     }) };
   }
@@ -206,8 +207,9 @@
     var crs = await GEOBIM_PROJ.systemAt(st.lat, st.lon, st.epsg === 28992);
     if (!crs || crs.epsg !== st.epsg) throw new Error('unknown coordinate system');
     var section = EARTH.defaults(), design = Object.assign({}, START_DESIGN), nums = {};
-    takeNumbers(section, st.section, ['left', 'right', 'crossfall', 'pavement', 'slopeCut', 'slopeFill'], { crossfall: 100 });
+    takeNumbers(section, st.section, ['left', 'right', 'crossfall', 'pavement', 'slopeCut', 'slopeFill', 'ditchWidth', 'ditchDepth', 'topsoil'], { crossfall: 100, topsoil: 100 });
     if (st.section && st.section.crossfallType === 'oneway') section.crossfallType = 'oneway';
+    if (st.section && DITCHES.some(function(d) { return d[0] === st.section.ditch; })) section.ditch = st.section.ditch;
     section.parts = (st.section && Array.isArray(st.section.parts) ? st.section.parts : []).filter(function(p) {
       return p && isNum(p.from) && isNum(p.to) && isNum(p.taper);
     }).slice(0, MAX_PARTS).map(function(p) {
@@ -281,7 +283,7 @@
 
   function terrainKey(route) {
     var s = route.section;
-    return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), s.left, s.right, s.parts.map(function(p) { return [p.from, p.to, p.taper, p.left, p.right]; }), route.source, route.band]);
+    return JSON.stringify([route.points.map(function(p) { return [p.x, p.y, p.r]; }), s.left, s.right, EARTH.ditchWidth(s, 'left'), EARTH.ditchWidth(s, 'right'), s.parts.map(function(p) { return [p.from, p.to, p.taper, p.left, p.right]; }), route.source, route.band]);
   }
 
   // Terrain heights at projected coordinates, from the source of the route
@@ -304,7 +306,7 @@
   }
 
   async function sampleTerrain(route, job) {
-    var key = terrainKey(route), wide = EARTH.widest(route.section), width = wide.left + wide.right + 2 * route.band, dsq = { ds: 1, dq: 0.5 };
+    var key = terrainKey(route), wide = EARTH.widest(route.section), width = wide.left + wide.right + EARTH.ditchWidth(route.section, 'left') + EARTH.ditchWidth(route.section, 'right') + 2 * route.band, dsq = { ds: 1, dq: 0.5 };
     while (route.axis.length / dsq.ds * width / dsq.dq > MAX_SAMPLES) { dsq.ds *= 2; dsq.dq *= 2; }
     var grid = EARTH.layout(route.axis, route.section, { ds: dsq.ds, dq: dsq.dq, band: route.band });
     var res = await heightsAt(route, grid.x, grid.y, job);
@@ -849,9 +851,9 @@
   // Table of volumes in steps that give about 20 rows
   function stationTable(route) {
     var raw = route.axis.length / 20, step = [5, 10, 20, 25, 50, 100, 200, 500, 1000].find(function(v) { return v >= raw; }) || 1000;
-    return '<details class="rd-details"><summary>Volumes per ' + step + ' m</summary><table class="rd-table"><thead><tr><th>To station</th><th>Cut m³</th><th>Fill m³</th><th>Mass curve m³</th></tr></thead><tbody>' +
+    return '<details class="rd-details"><summary>Volumes per ' + step + ' m</summary><table class="rd-table"><thead><tr><th>To station</th><th>Cut m³</th><th>Fill m³</th>' + (route.section.topsoil > 0 ? '<th>Topsoil m³</th>' : '') + '<th>Mass curve m³</th></tr></thead><tbody>' +
       EARTH.byStation(route.result, step).map(function(r) {
-        return '<tr><td>' + station(r.s1) + '</td><td>' + num(r.cut) + '</td><td>' + num(r.fill) + '</td><td>' + num(r.mass) + '</td></tr>';
+        return '<tr><td>' + station(r.s1) + '</td><td>' + num(r.cut) + '</td><td>' + num(r.fill) + '</td><td>' + (route.section.topsoil > 0 ? num(r.topsoil) + '</td><td>' : '') + num(r.mass) + '</td></tr>';
       }).join('') + '</tbody></table></details>';
   }
 
@@ -954,8 +956,11 @@
       field('Crossfall %', 'crossfall', s.crossfall * 100, 1, 0.5) +
       field('Pavement m', 'pavement', s.pavement, 2, 0.05) +
       field('Cut slope 1:', 'slopeCut', s.slopeCut, 2, 0.1) + field('Fill slope 1:', 'slopeFill', s.slopeFill, 2, 0.1) +
+      select('Ditch in cut', 'ditch', s.ditch, DITCHES) +
+      (s.ditch === 'none' ? '' : field('Ditch width m', 'ditchWidth', s.ditchWidth, 2, 0.1) + field('Ditch depth m', 'ditchDepth', s.ditchDepth, 2, 0.05)) +
+      field('Strip topsoil cm', 'topsoil', s.topsoil * 100, 0, 5) +
       partsList(route) +
-      '<div class="modern-hint">Sections of their own replace widths and slopes between two stations. Their stations stay when the axis changes. One way: positive falls to the right. The pavement is the depth from the road surface to the formation level. Starting values, not taken from a standard.</div>';
+      '<div class="modern-hint">Sections of their own replace widths and slopes between two stations. Their stations stay when the axis changes. One way: positive falls to the right. The pavement is the depth from the road surface to the formation level. The ditch is V-shaped, its depth counts from the edge of the formation; it is only built on a side in cut. Cut and fill count from the terrain without the topsoil. Starting values, not taken from a standard.</div>';
   }
 
   var WARN_TEXT = {
@@ -972,6 +977,7 @@
     var html = '<div class="sa-cf-sum"><span class="sa-cf-cut"><span class="sa-sw sa-sw-cut"></span>Cut <b>' + num(r.cut) + ' m³</b></span>' +
       '<span class="sa-cf-fill"><span class="sa-sw sa-sw-fill"></span>Fill <b>' + num(r.fill) + ' m³</b></span></div>' +
       '<dl class="sa-stats"><dt>' + (net >= 0 ? 'Surplus' : 'Missing') + '</dt><dd>' + num(Math.abs(net)) + ' m³' + (r.bulking !== 1 ? ' <small>as compacted fill</small>' : '') + '</dd>' +
+      (r.topsoil > 0 ? '<dt>Topsoil</dt><dd>' + num(r.topsoil) + ' m³ <small>' + num(route.section.topsoil * 100) + ' cm, not in the volumes above</small></dd>' : '') +
       '<dt>On the axis</dt><dd>cut up to ' + num(r.maxCut, 2) + ' m, fill up to ' + num(r.maxFill, 2) + ' m</dd>' +
       '<dt>Heights</dt><dd>' + esc(t.source) + (t.pixelM ? ', ' + num(t.pixelM, t.pixelM < 10 ? 1 : 0) + ' m per pixel' : '') + '</dd>' +
       '<dt>Datum</dt><dd>' + esc(t.datum) + '</dd>' +
@@ -983,7 +989,7 @@
     if (t.filled > 0.001) html += warn(num(t.filled * 100, 1) + ' % of the terrain points had no height and were interpolated');
     if (t.pixelM > 5) html += warn('Coarse terrain data: volumes are only a rough guide');
     return html + field('Fill from 1 m³ of cut', 'bulking', r.bulking, 2, 0.05) + VIEW_BUTTON + haulTable(route) + stationTable(route) + (RD.earthworksExtra ? RD.earthworksExtra(route) : '') +
-      '<div class="modern-hint">In-place volumes down to the formation level. Topsoil and pavement are not listed separately. Concept study, not for construction.</div>';
+      '<div class="modern-hint">In-place volumes down to the formation level. ' + (r.topsoil > 0 ? 'Cut and fill count from the terrain without the topsoil. The pavement is' : 'Topsoil and pavement are') + ' not listed separately. Concept study, not for construction.</div>';
   }
 
   var TABS = [['axis', 'Axis', axisTab], ['profile', 'Profile', profileTab], ['section', 'Section', sectionTab], ['earthworks', 'Earthworks', earthworksTab]];
@@ -1121,6 +1127,9 @@
     pavement: { min: 0, max: 5, set: function(r, v) { r.section.pavement = v; } },
     slopeCut: { min: 0.05, max: 20, set: function(r, v) { r.section.slopeCut = v; } },
     slopeFill: { min: 0.05, max: 20, set: function(r, v) { r.section.slopeFill = v; } },
+    ditchWidth: { min: 0.2, max: 10, set: function(r, v) { r.section.ditchWidth = v; } },
+    ditchDepth: { min: 0.05, max: 3, set: function(r, v) { r.section.ditchDepth = v; } },
+    topsoil: { min: 0, max: 100, set: function(r, v) { r.section.topsoil = v / 100; } },
     partFrom: { min: 0, set: function(r, v, i) { r.section.parts[i].from = v; } },
     partTo: { min: 0, set: function(r, v, i) { r.section.parts[i].to = v; } },
     partTaper: { min: 0, max: 500, set: function(r, v, i) { r.section.parts[i].taper = v; } },
@@ -1136,6 +1145,7 @@
     if (!name || !route) return;
     if (name === 'source') route.source = el.value;
     else if (name === 'crossfallType') route.section.crossfallType = el.value;
+    else if (name === 'ditch') route.section.ditch = el.value;
     else {
       var f = FIELDS[name], v = parseFloat(el.value);
       if (!isFinite(v) || v < f.min || v > f.max) {
